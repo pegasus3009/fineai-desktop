@@ -104,7 +104,8 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
           cd internal-release
           sha256sum --check SHA256SUMS.txt
-          grep -Fx "SourceCommit=$GITHUB_SHA" BUILD-INFO.txt
+          tr -d '\r' < BUILD-INFO.txt | grep -Fx "SourceCommit=$GITHUB_SHA"
+          cat SHA256SUMS.txt
           if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'v0.2.0 already exists; refusing to replace it.' >&2
             exit 1
