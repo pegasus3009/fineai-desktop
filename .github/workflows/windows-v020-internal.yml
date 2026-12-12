@@ -1,0 +1,121 @@
+name: FineAI Desktop v0.2.0 internal Windows x64
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-v020-internal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fineai-desktop-v020-internal
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'pegasus3009/fineai-desktop' && github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify accepted baseline and locked install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong checkout SHA' }
+          $changed = @(git diff --name-only 8ed86dca851e7e347ae9b982097ffb6ddc17dcc0 HEAD)
+          $allowed = @('package-lock.json','.github/workflows/windows-v020-internal.yml')
+          if (@($changed | Where-Object { $_ -notin $allowed }).Count) { throw 'Accepted v0.2 application files differ' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '0.2.0') { throw 'Wrong app version' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build Windows x64 NSIS
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run dist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify and smoke-test the generated installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'FineAI-Desktop-Setup-0.2.0-x64.exe'
+          $setup = (Resolve-Path "dist/$name").Path
+          $b = [IO.File]::ReadAllBytes($setup)
+          if ($b.Length -lt 1000000 -or $b[0] -ne 77 -or $b[1] -ne 90) { throw 'Invalid installer binary' }
+          $peOffset = [BitConverter]::ToInt32($b, 60)
+          if ($peOffset -lt 64 -or $peOffset -gt $b.Length-6 -or [BitConverter]::ToUInt32($b,$peOffset) -ne 17744) { throw 'Missing PE header' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'FineAI-Desktop-0.2.0-InstallSmoke'
+          if (Test-Path $installDir) { throw 'Smoke path is not clean' }
+          $p = Start-Process -FilePath $setup -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $app = Join-Path $installDir 'FineAI Desktop.exe'
+          if (!(Test-Path -LiteralPath $app) -or !(Test-Path -LiteralPath (Join-Path $installDir 'resources/app.asar'))) { throw 'Installed application files missing' }
+          $e = [IO.File]::ReadAllBytes($app)
+          $pos = [BitConverter]::ToInt32($e,60)
+          if ([BitConverter]::ToUInt16($e,$pos+4) -ne 0x8664) { throw 'Installed app is not x64' }
+          $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (!$uninstaller) { throw 'Uninstaller missing' }
+          $q = Start-Process -FilePath $uninstaller.FullName -ArgumentList "/S _?=$installDir" -Wait -PassThru
+          if ($q.ExitCode -ne 0 -or (Test-Path -LiteralPath $app)) { throw 'Silent uninstall failed' }
+          New-Item -ItemType Directory -Path internal-release | Out-Null
+          Copy-Item -LiteralPath $setup -Destination internal-release
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "internal-release/$name").Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii internal-release/SHA256SUMS.txt
+          $sig = (Get-AuthenticodeSignature -LiteralPath $setup).Status
+          @(
+            "SourceCommit=$env:GITHUB_SHA"
+            "AcceptedBaseline=8ed86dca851e7e347ae9b982097ffb6ddc17dcc0"
+            "SHA256=$hash"
+            "Authenticode=$sig"
+            'Validation=Windows Server 2022 x64 runner, silent install, packaged app architecture, silent uninstall; no GUI launch'
+          ) | Set-Content -Encoding ascii internal-release/BUILD-INFO.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fineai-desktop-v020-windows-x64
+          path: internal-release/
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    needs: build
+    if: github.repository == 'pegasus3009/fineai-desktop' && github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fineai-desktop-v020-windows-x64
+          path: internal-release
+      - name: Publish only to the private repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json visibility --jq '.visibility')" = PRIVATE
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          cd internal-release
+          sha256sum --check SHA256SUMS.txt
+          grep -Fx "SourceCommit=$GITHUB_SHA" BUILD-INFO.txt
+          if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'v0.2.0 already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          cat > NOTES.md <<EOF
+          FineAI Desktop v0.2.0 offline, Windows x64. Internal prerelease in this private repository only.
+
+          Source commit: \`$GITHUB_SHA\`
+          Accepted application baseline: \`8ed86dca851e7e347ae9b982097ffb6ddc17dcc0\`
+          Windows workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          SHA-256 and installer signature status are included in the attached files. No code-signing certificate was configured. CI verifies silent install/uninstall on a Windows Server 2022 runner; it does not verify the GUI on Windows 10/11. Desktop sign-in is not part of this offline release.
+          EOF
+          gh release create v0.2.0 FineAI-Desktop-Setup-0.2.0-x64.exe SHA256SUMS.txt BUILD-INFO.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FineAI Desktop v0.2.0 • Windows x64 (nội bộ)" --prerelease --notes-file NOTES.md
