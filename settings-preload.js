@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('settings',{metrics:()=>ipcRenderer.invoke('settings-metrics'),read:()=>ipcRenderer.invoke('settings-read'),write:v=>ipcRenderer.invoke('settings-write',v)});

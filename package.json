@@ -1,0 +1,49 @@
+{
+  "name": "fineai-desktop",
+  "version": "0.2.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "vn.fineai.desktop",
+    "productName": "FineAI Desktop",
+    "win": {
+      "target": "nsis"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "style.css",
+      "package.json",
+      "settings.html",
+      "settings.css",
+      "settings.js",
+      "settings-preload.js",
+      "chat.js",
+      "fullscreen.ps1"
+    ],
+    "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",
+    "asarUnpack": [
+      "fullscreen.ps1"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "private": true,
+  "description": "FineAI Desktop offline assistant"
+}
