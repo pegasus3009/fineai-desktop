@@ -1,0 +1,27 @@
+name: FineAI Desktop V0.3 OAuth lab
+on:
+  push:
+    branches: [feature/v0.3-connect]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'pegasus3009/fineai-desktop' && github.event.repository.private == true && github.ref == 'refs/heads/feature/v0.3-connect'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: OAuth and session test doubles
+        run: node --test oauth-lab/*.test.cjs
+      - name: Offline application syntax and lab packaging guard
+        shell: bash
+        run: |
+          npm test
+          node -e "const p=require('./package.json'); if(p.version!=='0.2.0' || p.build.files.some(x=>x.includes('oauth-lab'))) process.exit(1)"
+          if grep -En 'oauth-lab' main.js preload.js renderer.js; then exit 1; fi
