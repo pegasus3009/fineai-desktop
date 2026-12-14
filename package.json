@@ -8,7 +8,7 @@
     "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js"
   },
   "devDependencies": {
-    "electron": "^39.0.0",
+    "electron": "45.7.0",
     "electron-builder": "^26.0.0"
   },
   "build": {
