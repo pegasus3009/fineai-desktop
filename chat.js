@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const key='fineai-chat-v013', list=document.querySelector('#messages'), form=document.querySelector('#chat form'), input=form.querySelector('input'), send=document.querySelector('#send'), status=document.querySelector('#chat-status');
- const greeting={role:'assistant',text:'Xin chào! Em là FineAI Desktop. Đây là chế độ thử nghiệm offline, chưa kết nối AI.'};
+ const greeting={role:'assistant',text:'Xin chào! Em là FineAI Desktop. Đăng nhập Staging để thử kết nối tài khoản; trò chuyện vẫn chạy offline, chưa gọi AI.'};
  let messages=[greeting], pending=null;
  try {const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length&&saved.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'))messages=saved.slice(-100);}catch{}
  function persist(){try{localStorage.setItem(key,JSON.stringify(messages.slice(-100)));return true;}catch{return false;}}
@@ -12,3 +12,4 @@
  document.querySelector('#copy-chat').onclick=async()=>{const text=messages.map(m=>(m.role==='user'?'Bạn: ':'FineAI: ')+m.text).join('\n\n');try{await navigator.clipboard.writeText(text);status.textContent='Đã sao chép';}catch{const area=document.createElement('textarea');area.value=text;document.querySelector('#chat').append(area);area.select();let ok=false;try{ok=document.execCommand('copy');}catch{}area.remove();status.textContent=ok?'Đã sao chép':'Không sao chép được';}};
  document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{input.value=b.dataset.prompt;input.focus();});render();
 })();
+

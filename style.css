@@ -4,3 +4,14 @@
 
 /* Chat only: preserve pet layout and hit testing. */
 #chat:not([hidden]){display:flex;flex-direction:column;gap:6px;background:#f7faff;padding:10px;border-color:#c4d6e8;box-shadow:0 2px 8px #17335222}#chat header{align-items:center;color:#173352}#chat header small{display:block;font-size:10px;color:#526b82;font-weight:normal}#chat button{font-size:12px;padding:5px 8px}#chat .chat-tools,#chat .quick{display:flex;gap:5px}#chat #messages{height:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:4px;white-space:normal}#chat .bubble{max-width:90%;padding:7px 9px;border-radius:10px;background:#e6eef8;white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}#chat .bubble.user{align-self:flex-end;background:#d1e6ff}#chat .bubble small{display:block;font-size:10px;color:#526b82;margin-bottom:3px}#chat-status{font-size:11px;color:#526b82;min-height:14px}#chat form input{font:inherit;background:white}#chat #send{background:#2167ac;color:white}#chat button:disabled{opacity:.5;cursor:default}
+
+
+#chat .desktop-account{display:flex;flex-direction:column;gap:4px;padding:7px;border:1px solid #c4d6e8;border-radius:8px;background:#fff}
+#account-status{font-size:11px;color:#173352;overflow-wrap:anywhere}
+#account-config:not([hidden]){display:flex;flex-direction:column;gap:3px;font-size:11px}
+#preview-secret{width:100%;font-size:11px}
+#account-config .remember{display:flex;align-items:center;gap:3px}
+#account-config .remember input{flex:0;margin:0}
+#chat .account-buttons{display:flex;gap:4px;flex-wrap:wrap}
+#chat .account-buttons button{padding:4px 6px;font-size:11px}
+#account-connect{background:#2167ac;color:#fff}

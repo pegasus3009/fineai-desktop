@@ -1,19 +1,19 @@
 {
   "name": "fineai-desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js"
+    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js && node --check desktop-ui.js && node --test desktop-session.test.cjs"
   },
   "devDependencies": {
     "electron": "45.7.0",
     "electron-builder": "^26.0.0"
   },
   "build": {
-    "appId": "vn.fineai.desktop",
-    "productName": "FineAI Desktop",
+    "appId": "vn.fineai.desktop.staging",
+    "productName": "FineAI Desktop Staging",
     "win": {
       "target": "nsis"
     },
@@ -29,9 +29,12 @@
       "settings.js",
       "settings-preload.js",
       "chat.js",
-      "fullscreen.ps1"
+      "fullscreen.ps1",
+      "desktop-session.cjs",
+      "session-store.cjs",
+      "desktop-ui.js"
     ],
-    "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",
+    "artifactName": "FineAI-Desktop-Staging-Setup-${version}-${arch}.${ext}",
     "asarUnpack": [
       "fullscreen.ps1"
     ],
@@ -45,5 +48,6 @@
     }
   },
   "private": true,
-  "description": "FineAI Desktop offline assistant"
+  "description": "FineAI Desktop internal Staging trial",
+  "productName": "FineAI Desktop Staging"
 }

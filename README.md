@@ -1,14 +1,22 @@
-# FineAI Desktop 0.2.0 - release candidate
-Based on user-accepted 0.1.5. Offline only. No public publishing.
+# FineAI Desktop V0.3.0 – Staging internal trial
+
+This package is NOT a Production or public release. It installs alongside v0.2 with a separate application ID and Windows profile (%APPDATA%/FineAI Desktop Staging). It deliberately does not migrate or modify the old settings/chat history. The taskbar pet, offline chat and existing settings are retained; the chat is not a live AI service.
+
+## Use on Windows x64
+
+1. Verify SHA-256 against the accompanying manifest. The internal installer is unsigned. Install only from the private build artifact or verified copy.
+2. Close any previous OAuth test harness using TCP port 17653. Open the pet/chat panel.
+3. Enter the Vercel Automation Bypass Secret for the **Desktop Staging Preview**, not a Supabase API key or Production token. The operator enters it locally; never post it in chat. It is kept only in main-process memory and is not packaged or persisted.
+4. Select optional **Ghi nhớ phiên trên Windows**, click **Đăng nhập**, and complete OAuth in the default browser with a Staging test account. Expected: “Đã kết nối Staging”. The loopback browser tab may be closed after callback.
+5. **Kiểm tra phiên** checks Profile and Session, including refresh when needed. The app also checks active sessions approximately once per minute. **Đăng xuất** reports success only on confirmed API revocation; if offline, retry after restoring the network. **Xóa phiên máy** clears local data only and explicitly does not guarantee server revocation.
+6. After restarting: if the encrypted session was remembered, re-enter the Preview secret and use **Khôi phục phiên**. Otherwise sign in again. If refresh may have been rotated before an interruption, the old token will not be replayed.
+
+## Isolation and scope
+
+Backend commit b83b68ba79b653cb0fbfe4076f4d783a1fb987ef; tested deployment dpl_4eWJcxd1zwPjjfNCm6KYuh6BdNqq. Supabase project dubixlyarvdwfsubkcid. Exact pinned HTTPS endpoints; loopback PKCE S256, state and nonce; signed role/client/scope checks. Access tokens stay in Electron main memory. Optional refresh persistence uses Windows safeStorage with pending rotation marker. No raw credentials or tokens in renderer, reports, or logs (the Preview secret is supplied through a masked field and passed once to main). No Service Role, Production URL, model API, Zalo, payments, database changes or deployment. This binary does not change when main changes.
+
+G4.1: 19/20 original live test, final case independently confirmed by revocation error and database evidence. G4.2: targeted mocked controller tests, plus private build checks. Actual sign-in from the installed Electron app (not CLI), Windows DPAPI, GUI/taskbar and restart must be verified on the operator's Windows PC before G4.2 acceptance.
 
 ## Build on Windows x64
-Install Node.js LTS on the build computer, extract this archive, run BUILD-WINDOWS.bat. Internet access is required to download dependencies. Output: dist/FineAI-Desktop-Setup-0.2.0-x64.exe. Installer is unsigned; verify provenance before running. End users do not need Node.js. No installer has been built in the Linux preparation environment.
 
-## Upgrade
-Disable startup in the old development version and quit it before installing. Back up the old Electron userData folder, including settings-v012.json and Local Storage. The packaged application may use a different profile path or storage origin; automatic migration is not implemented or verified. Re-enable startup in the installed app if desired. Uninstall is configured not to delete app data. Test this before relying on it.
-
-## Changes
-Packaging metadata and NSIS settings; PowerShell detector is unpacked from ASAR so Windows can access the real script. All renderer, chat and settings files are unchanged from 0.1.5. No backend. No repository has been created. Dependency ranges inherited from 0.1.5; retain the generated package-lock.json after first successful build and use npm ci for subsequent builds.
-
-## Acceptance
-Install, launch shortcuts, repeat 0.1.5 tests, verify fullscreen detector, startup, profile preservation and uninstall/reinstall. Measure CPU/RAM. Do not publish until approved.
+Node.js LTS 22.12+ on the build computer only. Run BUILD-WINDOWS.bat (npm ci, npm test, npm run dist). End users do not need Node.js. Do not publish. Use the locked Electron and electron-builder versions.
