@@ -1,0 +1,94 @@
+name: FineAI Desktop V0.3 Staging Windows x64
+on:
+  push:
+    branches: ['feature/v0.3-staging-app']
+    paths: ['.github/workflows/windows-v03-staging-build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: fineai-desktop-windows-v03-staging
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'pegasus3009/fineai-desktop' && github.event.repository.private == true && github.ref == 'refs/heads/feature/v0.3-staging-app'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check source and install locked dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong checkout SHA' }
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($pkg.version -ne '0.3.0' -or $pkg.build.appId -ne 'vn.fineai.desktop.staging') { throw 'This workflow expects the Staging app version' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify real Windows safeStorage with synthetic values
+        shell: pwsh
+        run: |
+          & .\node_modules\.bin\electron.cmd windows-session-smoke.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build unsigned Windows x64 NSIS without publishing
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run dist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Smoke-test installer and record provenance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path 'dist/FineAI-Desktop-Staging-Setup-0.3.0-x64.exe').Path
+          $b = [IO.File]::ReadAllBytes($setup)
+          if ($b.Length -lt 1000000 -or $b[0] -ne 77 -or $b[1] -ne 90) { throw 'Invalid installer binary' }
+          $peOffset = [BitConverter]::ToInt32($b, 60)
+          if ($peOffset -lt 64 -or $peOffset -gt $b.Length-6 -or [BitConverter]::ToUInt32($b,$peOffset) -ne 17744) { throw 'Missing PE header' }
+          $installDir = Join-Path $env:RUNNER_TEMP "FineAI-Desktop-Staging-Validation-$env:GITHUB_RUN_ID"
+          if (Test-Path -LiteralPath $installDir) { throw 'Smoke path is not clean' }
+          $p = Start-Process -FilePath $setup -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $app = Join-Path $installDir 'FineAI Desktop Staging.exe'
+          if (!(Test-Path -LiteralPath $app) -or !(Test-Path -LiteralPath (Join-Path $installDir 'resources/app.asar'))) { throw 'Installed application files missing' }
+          $e = [IO.File]::ReadAllBytes($app)
+          if ($e.Length -lt 64 -or $e[0] -ne 77 -or $e[1] -ne 90) { throw 'Invalid installed executable' }
+          $pos = [BitConverter]::ToInt32($e,60)
+          if ($pos -lt 64 -or $pos -gt $e.Length-6 -or [BitConverter]::ToUInt32($e,$pos) -ne 17744 -or [BitConverter]::ToUInt16($e,$pos+4) -ne 0x8664) { throw 'Installed app is not x64 PE' }
+          $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (!$uninstaller) { throw 'Uninstaller missing' }
+          $q = Start-Process -FilePath $uninstaller.FullName -ArgumentList "/S _?=$installDir" -Wait -PassThru
+          if ($q.ExitCode -ne 0 -or (Test-Path -LiteralPath $app)) { throw 'Silent uninstall failed' }
+          $shortSha = $env:GITHUB_SHA.Substring(0,12)
+          $name = "FineAI-Desktop-Staging-0.3.0-$shortSha-x64.exe"
+          $files = New-Item -ItemType Directory -Path 'build-validation'
+          $target = Join-Path $files.FullName $name
+          Copy-Item -LiteralPath $setup -Destination $target
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii build-validation/SHA256SUMS.txt
+          $sig = (Get-AuthenticodeSignature -LiteralPath $target).Status
+          $electron = (Get-Content node_modules/electron/package.json -Raw | ConvertFrom-Json).version
+          @(
+            "SourceCommit=$env:GITHUB_SHA"
+            "CIRun=$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            "EmbeddedAppVersion=0.3.0"
+            "Electron=$electron"
+            "SHA256=$hash"
+            "Authenticode=$sig"
+            'Purpose=Staging internal trial only; no Production or public release'
+            'Validation=Windows Server 2022 runner; DPAPI round-trip and silent install/uninstall; no live Electron OAuth or Windows 10/11 GUI validation'
+          ) | Set-Content -Encoding ascii build-validation/BUILD-INFO.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fineai-desktop-staging-v030-x64-${{ github.sha }}
+          path: build-validation/
+          if-no-files-found: error
+          retention-days: 14
+
