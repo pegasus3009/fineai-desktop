@@ -8,5 +8,9 @@ contextBridge.exposeInMainWorld('desktop',Object.freeze({
  cancel:()=>ipcRenderer.invoke('desktop:cancel'),
  sync:()=>ipcRenderer.invoke('desktop:sync'),
  logout:()=>ipcRenderer.invoke('desktop:logout'),
- forget:()=>ipcRenderer.invoke('desktop:forget')
+ forget:()=>ipcRenderer.invoke('desktop:forget'),
+ chatStatus:()=>ipcRenderer.invoke('desktop:chat-status'),
+ chatView:()=>ipcRenderer.invoke('desktop:chat-view'),
+ chatSend:text=>ipcRenderer.invoke('desktop:chat-send',text),
+ chatReset:()=>ipcRenderer.invoke('desktop:chat-reset')
 }));

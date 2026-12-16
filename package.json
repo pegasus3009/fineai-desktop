@@ -1,11 +1,12 @@
 {
   "name": "fineai-desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js && node --check desktop-ui.js && node --test desktop-session.test.cjs"
+    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js && node --check desktop-ui.js && node --test desktop-session.test.cjs",
+    "test:g43": "node --check desktop-chat.cjs && node --check chat.js && node --check desktop-session.cjs && node --check main.js && node --check preload.js && node --check desktop-ui.js && node --test desktop-chat.test.cjs"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -32,7 +33,8 @@
       "fullscreen.ps1",
       "desktop-session.cjs",
       "session-store.cjs",
-      "desktop-ui.js"
+      "desktop-ui.js",
+      "desktop-chat.cjs"
     ],
     "artifactName": "FineAI-Desktop-Staging-Setup-${version}-${arch}.${ext}",
     "asarUnpack": [

@@ -20,3 +20,21 @@ G4.1: 19/20 original live test, final case independently confirmed by revocation
 ## Build on Windows x64
 
 Node.js LTS 22.12+ on the build computer only. Run BUILD-WINDOWS.bat (npm ci, npm test, npm run dist). End users do not need Node.js. Do not publish. Use the locked Electron and electron-builder versions.
+
+## V0.3.1 – G4.3 candidate (source only)
+
+Adds opt-in **Chat AI** beside offline chat; the authenticated main process uses only new
+chat-status/chat endpoints on the pinned Staging origin. The new backend is in
+fine-ai branch feature/desktop-g43-free-chat. Do not build/distribute this as a live
+AI installer until a new isolated protected Preview is provisioned and its exact
+hostname is pinned in desktop-session.cjs. The current hostname is the already
+verified G4.2 Preview and does not implement the new chat endpoint.
+
+Online transcripts are session-only in memory and isolated by verified account/session;
+offline local history is never sent. No stored/synced online history, notes, tasks,
+Zalo, MCP, uploads or real reminder actions. Mock responses are always labeled as mock.
+When the free provider is unavailable, the app refuses the request; no paid fallback,
+automatic replay, or fake answer. Use synthetic test text only.
+
+Focused local tests: npm run test:g43 (8 new cases). Do not rerun the prior G4.2
+suite or build installer until the new backend origin has been verified.

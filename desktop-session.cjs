@@ -71,14 +71,16 @@ class DesktopSession{
   }finally{this.busy=false}
   return this.snapshot();
  }
- async request(url,{body,token,method='GET',api=false}={}){
-  check(api?[ORIGIN+'/api/desktop/v1/profile',ORIGIN+'/api/desktop/v1/session',ORIGIN+'/api/desktop/v1/logout'].includes(url):[ISSUER+'/oauth/token',ISSUER+'/.well-known/jwks.json'].includes(url));
+ async request(url,{body,json,token,method='GET',api=false}={}){
+  check(api?[ORIGIN+'/api/desktop/v1/profile',ORIGIN+'/api/desktop/v1/session',ORIGIN+'/api/desktop/v1/logout',ORIGIN+'/api/desktop/v1/chat-status',ORIGIN+'/api/desktop/v1/chat'].includes(url):[ISSUER+'/oauth/token',ISSUER+'/.well-known/jwks.json'].includes(url));
+  check(json===undefined||(api&&url===ORIGIN+'/api/desktop/v1/chat'&&method==='POST'&&body===undefined));
   const headers={Accept:'application/json'};
   if(api){check(secretValid(this.secret),'SECRET_REQUIRED');headers['x-vercel-protection-bypass']=this.secret;}
   if(token)headers.Authorization='Bearer '+token;
   if(body)headers['Content-Type']='application/x-www-form-urlencoded';
+  if(json!==undefined)headers['Content-Type']='application/json';
   try{
-   const r=await this.transport(url,{method:body?'POST':method,headers,...(body?{body:new URLSearchParams(body)}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+   const r=await this.transport(url,{method:body?'POST':method,headers,...(body?{body:new URLSearchParams(body)}:json!==undefined?{body:JSON.stringify(json)}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(json!==undefined?25000:20000)});
    let data=null;if(r.status!==204){try{data=await r.json()}catch{}}
    return {status:r.status,ok:r.ok,data};
   }catch{fail('NETWORK_ERROR')}

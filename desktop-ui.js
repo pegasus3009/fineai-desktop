@@ -6,7 +6,7 @@
   SIGNED_OUT:'Chưa đăng nhập · chỉ dùng Staging.',
   RESUME_REQUIRED:'Có phiên đã lưu. Nhập mã Preview để khôi phục hoặc xóa phiên trên máy.',
   WAITING_BROWSER:'Đang chờ xác nhận trong trình duyệt (tối đa 9 phút).',
-  CONNECTED:'Đã kết nối Staging · Profile và Session hợp lệ. Chat vẫn offline.',
+  CONNECTED:'Đã kết nối Staging · Profile và Session hợp lệ.',
   WRONG_SECRET:'Mã Preview không đúng định dạng. Không dùng khóa Supabase.',
   PREVIEW_DENIED:'Vercel từ chối truy cập Preview. Kiểm tra mã truy cập.',
   OAUTH_CANCELLED:'Đã hủy đăng nhập.',
@@ -34,6 +34,7 @@
   ui.logout.hidden=!active;ui.logout.disabled=s.busy;
   ui.forget.hidden=!(active||s.remembered);ui.forget.disabled=s.busy;
   if(s.remembered&&!s.busy&&!active)ui.remember.checked=true;
+  window.dispatchEvent(new CustomEvent('desktop-session-status',{detail:{connected:!!s.connected,busy:!!s.busy}}));
  }
  async function call(fn){try{draw(await fn())}catch{ui.status.textContent=labels.VALIDATION_FAILED;}}
  ui.connect.onclick=()=>{const secret=ui.secret.value;ui.secret.value='';const remember=ui.remember.checked;ui.connect.disabled=true;void call(()=>window.desktop.connect(secret,remember)).finally(()=>{ui.connect.disabled=false});};

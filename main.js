@@ -1,13 +1,14 @@
 const {app,BrowserWindow,screen,ipcMain,Menu,Tray,nativeImage,shell,safeStorage}=require('electron');
 const fs=require('fs'), path=require('path'), {pathToFileURL}=require('node:url');
 const {DesktopSession}=require('./desktop-session.cjs');
+const {DesktopChat}=require('./desktop-chat.cjs');
 const {createStore}=require('./session-store.cjs');
 app.setName('FineAI Desktop Staging');
 const stagingProfile=path.join(app.getPath('appData'),'FineAI Desktop Staging');
 fs.mkdirSync(stagingProfile,{recursive:true});
 app.setPath('userData',stagingProfile);
 if(!app.requestSingleInstanceLock())app.exit(0);
-let desktop, sessionTimer;
+let desktop, desktopChat, sessionTimer;
 function lockNavigation(w){
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  w.webContents.on('will-navigate',e=>e.preventDefault());
@@ -16,11 +17,15 @@ function lockNavigation(w){
 function sessionSender(e){return valid(e)&&e.senderFrame===e.sender.mainFrame&&e.senderFrame.url===pathToFileURL(path.join(__dirname,'index.html')).href;}
 function secureIPC(channel,handler){ipcMain.handle(channel,async(e,...args)=>{if(!sessionSender(e)||!desktop)return {status:'VALIDATION_FAILED',busy:false,connected:false};try{return await handler(...args)}catch{return {status:'VALIDATION_FAILED',busy:false,connected:false}}});}
 secureIPC('desktop:status',()=>desktop.snapshot());
-secureIPC('desktop:connect',(secret,remember)=>desktop.connect(secret,remember));
+secureIPC('desktop:connect',async(secret,remember)=>{const r=await desktop.connect(secret,remember);desktopChat?.reconcile();return r;});
 secureIPC('desktop:cancel',()=>desktop.cancel());
-secureIPC('desktop:sync',()=>desktop.sync());
-secureIPC('desktop:logout',()=>desktop.logout());
-secureIPC('desktop:forget',()=>desktop.forget());
+secureIPC('desktop:sync',async()=>{const r=await desktop.sync();desktopChat?.reconcile();return r;});
+secureIPC('desktop:logout',async()=>{const r=await desktop.logout();desktopChat?.reconcile();return r;});
+secureIPC('desktop:forget',async()=>{const r=await desktop.forget();desktopChat?.reconcile();return r;});
+secureIPC('desktop:chat-status',()=>desktopChat.check());
+secureIPC('desktop:chat-view',()=>desktopChat.snapshot());
+secureIPC('desktop:chat-send',text=>desktopChat.send(text));
+secureIPC('desktop:chat-reset',()=>desktopChat.reset());
 
 let performanceMode="balanced", autoHide=false, hiddenByFull=false, manualHidden=false, detector, detectorStatus="Off";
 let settingsWin, skin='robot', saveTimer;
@@ -42,7 +47,8 @@ function menu(){return Menu.buildFromTemplate([{label:'Mo / dong tro chuyen',cli
 app.whenReady().then(async()=>{
 desktop=new DesktopSession({openBrowser:url=>shell.openExternal(url),store:createStore({safeStorage,folder:stagingProfile})});
 await desktop.load();
-sessionTimer=setInterval(()=>{if(desktop.snapshot().hasSession&&!desktop.snapshot().busy)void desktop.sync()},60000);
+desktopChat=new DesktopChat(desktop);
+sessionTimer=setInterval(()=>{if(desktop.snapshot().hasSession&&!desktop.snapshot().busy)void desktop.sync().finally(()=>desktopChat?.reconcile())},60000);
 const v=readSettings(),d=screen.getAllDisplays().find(d=>d.id===v.displayId)||screen.getPrimaryDisplay(),b=d.workArea;skin=v.skin;scale=v.scale;walking=v.walking;performanceMode=v.performanceMode;autoHide=v.autoHide;const size=Math.round(150*scale);win=new BrowserWindow({x:Math.max(b.x,Math.min(v.x??b.x+b.width-size-20,b.x+b.width-size)),y:b.y+b.height-size,width:size,height:size,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{preload:require('path').join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});lockNavigation(win);win.webContents.on('did-finish-load',()=>win.webContents.send('select-skin',skin));win.loadFile('index.html');win.setAlwaysOnTop(true,'floating');win.setIgnoreMouseEvents(true,{forward:true});
 const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('FineAI Desktop');tray.setContextMenu(Menu.buildFromTemplate([{label:'Hien nhan vat',click:()=>{manualHidden=false;hiddenByFull=false;win.show();}},{label:'Cai dat',click:openSettings},{label:'Thoat',click:()=>app.quit()}]));tray.on('click',()=>{manualHidden=false;hiddenByFull=false;win.show();});
 let direction=-1;let tick=0;timer=setInterval(()=>{if(!walking||chat||dragging||!win.isVisible())return;const interval={saving:250,balanced:100,smooth:50}[performanceMode];if(Date.now()-tick<interval)return;tick=Date.now();const p=win.getBounds(),a=bounds(),x=p.x+direction*(performanceMode==="saving"?5:performanceMode==="smooth"?1:2);if(x<a.x||x+p.width>a.x+a.width)direction*=-1;else win.setPosition(x,a.y+a.height-p.height);},50);startDetector();
