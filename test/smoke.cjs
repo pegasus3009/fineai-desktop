@@ -6,6 +6,8 @@ app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'fineai-smoke-')))
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function until(name, fn, ms = 20000) { const end = Date.now() + ms; let last; while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e.message; } await wait(300); } throw Error(`${name}: ${last}`); }
 const out = process.env.SMOKE_OUT;
+// Thoát như người dùng bấm Thoát; treo quá 10 giây là lỗi.
+function finish(text) { console.log(text); setTimeout(() => { console.error('FAIL ứng dụng treo khi thoát'); process.exitCode = 1; process.kill(process.pid, 'SIGKILL'); }, 10000); app.quit(); }
 async function shot(target, name) { if (out) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, name), (await target.capturePage()).toPNG()); } }
 process.on('unhandledRejection', e => { console.error('FAIL', e); app.exit(1); });
 require('../main.js');
@@ -17,7 +19,7 @@ app.whenReady().then(async () => {
     if (process.env.SMOKE_OFFLINE) {
       await until('trang mất mạng', () => win.contentView.children.some(v => v.webContents?.getURL().endsWith('offline.html')));
       await wait(500); await shot(win.contentView.children.at(-1).webContents, 'mat-mang.png');
-      console.log('OK offline'); return app.exit(0);
+      return finish('OK offline');
     }
     await until('ứng dụng FineAI tải xong', () => js(`location.pathname==='/fine-app/index.html' && !!document.getElementById('authBtn')`));
     assert.deepEqual(await js(`({d:typeof window.fineDesktop,req:typeof require,proc:typeof process})`), { d: 'object', req: 'undefined', proc: 'undefined' });
@@ -32,6 +34,6 @@ app.whenReady().then(async () => {
     await js(`location.href='https://fineai.vn/auth'`);
     await until('trang đăng nhập', () => js(`document.body.innerText.includes('Tiếp tục với Google')`));
     await wait(1500); await shot(wc, 'dang-nhap.png');
-    console.log('OK pet, đăng nhập'); app.exit(0);
+    finish('OK pet, đăng nhập');
   } catch (e) { console.error('FAIL', e); app.exit(1); }
 });
