@@ -1,21 +1,23 @@
 {
   "name": "fineai-desktop",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check preload.js && node --check renderer.js && node --check settings.js && node --check settings-preload.js && node --check chat.js"
+    "test": "node --test test/*.test.cjs",
+    "test:app": "electron test/smoke.cjs"
   },
   "devDependencies": {
-    "electron": "^39.0.0",
-    "electron-builder": "^26.0.0"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "vn.fineai.desktop",
     "productName": "FineAI Desktop",
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "assets/icon.png"
     },
     "files": [
       "main.js",
@@ -28,8 +30,16 @@
       "settings.css",
       "settings.js",
       "settings-preload.js",
-      "chat.js",
-      "fullscreen.ps1"
+      "fullscreen.ps1",
+      "fineai-window.cjs",
+      "policy.cjs",
+      "browser-login.cjs",
+      "app-preload.js",
+      "offline.html",
+      "offline.css",
+      "offline.js",
+      "offline-preload.js",
+      "assets/**"
     ],
     "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",
     "asarUnpack": [
@@ -45,5 +55,5 @@
     }
   },
   "private": true,
-  "description": "FineAI Desktop offline assistant"
+  "description": "FineAI Desktop: cùng tài khoản và dữ liệu với FineAI Web và Mobile"
 }

@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 where npm >nul 2>nul || (echo Install Node.js LTS first. & pause & exit /b 1)
-call npm install --no-audit --no-fund || goto fail
+call npm ci --no-audit --no-fund || goto fail
 call npm test || goto fail
 call npm run dist || goto fail
  echo Installer is in dist. Do not publish.

@@ -1,0 +1,72 @@
+name: FineAI Desktop V0.4 Windows x64
+on:
+  push:
+    branches: ['feature/v0.4-unified']
+permissions:
+  contents: read
+concurrency:
+  group: fineai-desktop-windows-v04
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'pegasus3009/fineai-desktop'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and test
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Open the real app on Windows (signed out, read only)
+        shell: pwsh
+        timeout-minutes: 4
+        env:
+          SMOKE_OUT: ${{ github.workspace }}\build-validation\anh-chup
+        run: |
+          npm run test:app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build unsigned NSIS installer without publishing
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run dist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install, launch and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = (Resolve-Path "dist/FineAI-Desktop-Setup-$version-x64.exe").Path
+          $dir = Join-Path $env:RUNNER_TEMP "FineAI-$env:GITHUB_RUN_ID"
+          $p = Start-Process $setup -ArgumentList "/S /D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $exe = Join-Path $dir 'FineAI Desktop.exe'
+          $run = Start-Process $exe -PassThru
+          Start-Sleep 15
+          if ($run.HasExited) { throw "Installed app exited with $($run.ExitCode)" }
+          Stop-Process -Id $run.Id -Force
+          Start-Sleep 3
+          $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' | Select-Object -First 1
+          $q = Start-Process $un.FullName -ArgumentList "/S _?=$dir" -Wait -PassThru
+          if ($q.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstall failed' }
+          New-Item -ItemType Directory -Force build-validation | Out-Null
+          Copy-Item $setup build-validation/
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path $setup -Leaf)" | Set-Content -Encoding ascii build-validation/SHA256SUMS.txt
+          "SourceCommit=$env:GITHUB_SHA`nSignature=$((Get-AuthenticodeSignature $setup).Status)" | Set-Content -Encoding ascii build-validation/BUILD-INFO.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fineai-desktop-v04-x64-${{ github.sha }}
+          path: build-validation/
+          retention-days: 14

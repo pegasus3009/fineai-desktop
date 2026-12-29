@@ -1,0 +1,135 @@
+'use strict';
+// Cửa sổ chính: mở đúng ứng dụng FineAI đang chạy trên web. Tài khoản, hội thoại, tài liệu, trí nhớ
+// và nhắc việc đều nằm trên FineAI; máy chỉ giữ phiên đăng nhập trong hồ sơ riêng của ứng dụng.
+const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const policy = require('./policy.cjs');
+const { startBrowserLogin } = require('./browser-login.cjs');
+
+const OFFLINE = path.join(__dirname, 'offline.html');
+let win = null, quitting = false, login = null, ticket = null, lastUrl = policy.HOME, offline = false;
+app.on('before-quit', () => { quitting = true; login?.cancel(); });
+
+const boundsFile = () => path.join(app.getPath('userData'), 'window-v040.json');
+function readBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+    if (![b.x, b.y, b.width, b.height].every(Number.isFinite) || b.width < 400 || b.height < 400) return {};
+    const a = screen.getDisplayMatching(b).workArea;
+    const visible = b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80;
+    return visible ? { x: b.x, y: b.y, width: b.width, height: b.height, maximized: b.maximized === true } : {};
+  } catch { return {}; }
+}
+function saveBounds() {
+  if (!win || win.isDestroyed()) return;
+  try { fs.writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch (e) { console.error('Window state:', e.message); }
+}
+
+function appSession() {
+  const s = session.fromPartition('persist:fineai');
+  s.setPermissionRequestHandler((_wc, name, done, details) => done(policy.permission(name, details.requestingUrl)));
+  s.setPermissionCheckHandler((_wc, name, origin) => policy.permission(name, origin));
+  return s;
+}
+const openExternal = url => { if (policy.external(url)) void shell.openExternal(url); };
+const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', title: 'FineAI', message, detail, buttons: ['Đã hiểu'], noLink: true });
+
+function create(appSessionInstance) {
+  const { maximized, ...bounds } = readBounds();
+  win = new BrowserWindow({
+    width: 1180, height: 800, ...bounds, minWidth: 400, minHeight: 500, show: false,
+    title: 'FineAI', icon: path.join(__dirname, 'assets', 'icon.png'), backgroundColor: '#0b0b14', autoHideMenuBar: true,
+    webPreferences: { session: appSessionInstance, preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  if (maximized) win.maximize();
+  const wc = win.webContents;
+  const guard = e => {
+    if (e.isMainFrame === false) return;
+    const rule = policy.navigation(e.url);
+    if (rule.action === 'allow') return;
+    e.preventDefault();
+    if (rule.action === 'login') void signIn(rule.provider, e.url);
+    else if (rule.action === 'external') openExternal(e.url);
+  };
+  wc.on('will-navigate', guard);
+  wc.on('will-redirect', guard);
+  wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  wc.on('did-navigate', (_e, url) => { if (policy.isApp(url)) { lastUrl = url; offline = false; } });
+  wc.on('did-fail-load', (_e, code, _text, url, main) => {
+    if (!main || code === -3 || !policy.isApp(url)) return; // -3: lượt tải bị thay bằng lượt khác
+    lastUrl = url; offline = true;
+    showOffline();
+  });
+  wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && !quitting) load(lastUrl); });
+  win.on('close', e => { saveBounds(); if (!quitting) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; });
+  return win;
+}
+
+// Trang mất mạng chạy trong khung riêng, không dùng chung cầu nối của fineai.vn.
+let offlineView = null;
+function showOffline() {
+  const { WebContentsView } = require('electron');
+  if (!win || offlineView) return;
+  offlineView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'offline-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  offlineView.webContents.on('will-navigate', e => e.preventDefault());
+  offlineView.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const fit = () => { if (offlineView && win) { const [width, height] = win.getContentSize(); offlineView.setBounds({ x: 0, y: 0, width, height }); } };
+  win.contentView.addChildView(offlineView); fit(); win.on('resize', fit);
+  offlineView.fineCleanup = () => win?.off('resize', fit);
+  void offlineView.webContents.loadFile(OFFLINE);
+}
+function hideOffline() {
+  if (!offlineView) return;
+  const view = offlineView; offlineView = null;
+  view.fineCleanup(); win?.contentView.removeChildView(view); view.webContents.close();
+}
+async function load(url) {
+  if (!win) return;
+  try { await win.webContents.loadURL(url); offline = false; hideOffline(); } catch { /* did-fail-load hiện trang mất mạng */ }
+}
+
+let ses = null;
+function show(url) {
+  ses ??= appSession();
+  const fresh = !win;
+  if (fresh) create(ses);
+  if (url || fresh) void load(url || lastUrl);
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+function toggle() { if (win?.isVisible() && win.isFocused()) win.hide(); else show(); }
+
+async function loginPageReady() {
+  try { return (await ses.fetch(policy.LOGIN_PAGE, { method: 'GET', signal: AbortSignal.timeout(10_000) })).status === 200; } catch { return false; }
+}
+let checking = false;
+async function signIn(provider = '', original = '') {
+  show();
+  if (checking) return;
+  checking = true;
+  try {
+    if (!(await loginPageReady())) {
+      // Trang nhận đăng nhập chưa có trên web: Microsoft/Apple vẫn chạy trong cửa sổ, Google thì không.
+      if (['microsoft', 'apple'].includes(provider) && original) { void win.webContents.loadURL(original).catch(() => {}); return; }
+      await note('Chưa dùng được đăng nhập qua trình duyệt', 'Bạn đăng nhập bằng Email và mật khẩu ngay trong cửa sổ này. Nếu tài khoản tạo bằng Google và chưa có mật khẩu, bấm "Quên mật khẩu" để đặt mật khẩu cho cùng tài khoản đó.');
+      return;
+    }
+    login?.cancel();
+    const mine = login = await startBrowserLogin();
+    void mine.result.then(token => { if (login !== mine) return; login = null; ticket = token; show(policy.LOGIN_PAGE); },
+      e => { if (login === mine) login = null; if (e.message === 'LOGIN_TIMEOUT' && win) void note('Hết thời gian đăng nhập', 'Bấm đăng nhập lại để thử tiếp.'); });
+    await shell.openExternal(mine.url);
+  } catch (e) {
+    login?.cancel(); login = null;
+    console.error('Browser login:', e.message);
+    await note('Chưa mở được trình duyệt', 'Thử lại, hoặc đăng nhập bằng Email trong cửa sổ này.');
+  } finally { checking = false; }
+}
+const trusted = e => !!win && e.sender === win.webContents && e.senderFrame === e.sender.mainFrame && policy.isApp(e.senderFrame.url);
+ipcMain.handle('fine:take-login', e => { if (!trusted(e)) return null; const value = ticket; ticket = null; return value; });
+ipcMain.handle('fine:sign-in', e => { if (trusted(e)) void signIn(); });
+ipcMain.on('fine:retry', e => { if (offline && offlineView && e.sender === offlineView.webContents) void load(lastUrl); });
+
+module.exports = { show, toggle, signIn, saveBounds, window: () => win };
