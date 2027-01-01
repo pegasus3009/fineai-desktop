@@ -13,6 +13,7 @@ const NOTES = {
   busy: 'FINE đang trả lời câu trước. Đợi xong rồi gửi tiếp.',
   attachments: 'Cửa sổ FineAI đang có tệp đính kèm chưa gửi. Gửi hoặc bỏ tệp đó trước.',
   moved: 'Câu này cần xem trong cửa sổ FineAI.',
+  folder: 'FineAI vừa đổi nên chưa dùng được thư mục. Đóng thư mục để hỏi bình thường.',
   failed: 'Chưa gửi được. Câu hỏi vẫn còn trong ô nhập.',
 };
 function note(id, text, bad) { const n = $(id); n.hidden = !text; n.classList.toggle('bad', !!bad); (n.querySelector('span') || n).textContent = text || ''; }
@@ -42,7 +43,7 @@ async function refresh() {
     $('sub').textContent = gate[0];
     if (was !== status) show(tab);
   } else {
-    $('sub').textContent = asking ? 'Đang trả lời' : s.title || 'Hội thoại mới';
+    if (!asking) $('sub').textContent = s.title || 'Hội thoại mới'; drawFolder(s.folder);
     if (!asking) drawLog(s.log);
     drawTasks(s.tasks); drawConfirms(s.confirms || []);
     if (was !== 'ready') show(tab);
@@ -83,18 +84,24 @@ function drawConfirms(list) {
   const key = JSON.stringify(list); if (deciding || key === confirmKey) return; confirmKey = key;
   const box = $('confirms'); box.hidden = !list.length;
   box.replaceChildren(...list.map(c => {
-    const card = el('div', 'ok'), row = el('div', 'when'); card.append(el('b', '', c.title), ...c.lines.map(l => el('p', '', l)));
+    const card = el('div', 'ok'), row = el('div', 'when'); card.append(el('b', '', c.title), ...c.lines.map(l => el('p', '', l))); if (c.preview) { const p = el('pre', 'preview', c.preview); p.tabIndex = 0; p.setAttribute('aria-label', 'Nội dung sẽ lưu'); card.append(p); }
     if (c.status) { card.append(el('small', '', c.status)); return card; }
     if (!c.ready) { const open = chipButton('Xem trong FineAI', () => void call('main'), 'ghost'); row.append(open); card.append(row); return card; }
     const decide = async approve => {
-      if (deciding) return; deciding = true; yes.disabled = no.disabled = true; const s = el('small', '', approve ? 'Đang gửi…' : 'Đang hủy…'); card.append(s);
+      if (deciding) return; deciding = true; yes.disabled = no.disabled = true; const s = el('small', '', approve ? (c.yes ? 'Đang lưu…' : 'Đang gửi…') : 'Đang hủy…'); card.append(s);
       let r; try { r = await call('confirm', { id: c.id, approve }); } catch { r = {}; }
       deciding = false; s.textContent = r.text || 'Chưa xác nhận được kết quả. Mở FineAI để kiểm tra, không gửi lại.'; row.remove();
     };
-    const yes = chipButton('Gửi', () => void decide(true), 'primary'), no = chipButton('Hủy', () => void decide(false), 'ghost');
+    const yes = chipButton(c.yes || 'Gửi', () => void decide(true), 'primary'), no = chipButton('Hủy', () => void decide(false), 'ghost');
     row.append(yes, no); card.append(row); return card;
   }));
 }
+/* ---------- thư mục ---------- */
+function drawFolder(name) { $('opened').hidden = !name; $('openedName').textContent = name ? '📁 ' + name : ''; $('q').placeholder = name ? 'Hỏi về tệp trong thư mục' : 'Hỏi FINE hoặc nhờ việc'; }
+$('folder').onclick = async () => { const r = await call('folder'); if (r.status === 'ok') { drawFolder(r.text); note('askNote', ''); } else if (r.status !== 'cancelled') note('askNote', r.text || 'Chưa mở được thư mục này.', true); $('q').focus(); };
+$('openedName').onclick = () => void call('folderShow');
+$('openedClose').onclick = async () => { await call('folderClose'); drawFolder(''); $('q').focus(); };
+window.quick.onDoing(text => { if (asking) $('sub').textContent = text; }); window.quick.onChanged(() => void refresh());
 /* ---------- tệp, ảnh chụp, nội dung vừa chép ---------- */
 let files = [], copied = '';
 const isImage = f => /\.(png|jpe?g|webp)$/i.test(f.name);

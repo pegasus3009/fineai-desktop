@@ -20,6 +20,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 ## Giới hạn hiện tại
 
+- Làm việc với thư mục chỉ có trong ô Hỏi nhanh, mỗi lần một thư mục. Chưa sửa trực tiếp tệp Excel hay PowerPoint, chưa tìm theo nội dung trong Word, Excel, PDF. Tệp dài đọc từng phần, tối đa 8 vòng công cụ mỗi câu hỏi.
 - Ô Hỏi nhanh cần cửa sổ FineAI đang ở trang chính và đã đăng nhập; gửi kèm tệp và các bước cần xác nhận làm trong cửa sổ chính.
 - Nhắc việc bằng thông báo Windows chỉ có khi ứng dụng đang chạy (kể cả chạy ẩn ở khay hệ thống) và đã đăng nhập; tắt ứng dụng thì nhắc việc tới qua Telegram, email hoặc điện thoại. Chưa theo giờ yên lặng đặt trên web.
 - Kết nối plugin Google (Lịch, Docs): Google chặn cửa sổ nhúng, nên ứng dụng mời mở Kho plugin bằng trình duyệt; kết nối theo tài khoản nên Desktop dùng được luôn. TikTok kết nối ngay trong cửa sổ ứng dụng.
@@ -33,6 +34,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 - `main.js`: nhân vật, khay hệ thống, cài đặt.
 - `capture.*`: chụp một vùng màn hình để hỏi. `quick-window.cjs`: tệp gửi kèm, nội dung vừa chép, hội thoại gần đây. Clipboard chỉ được xem khi ô Hỏi nhanh mở, không tự gửi, và bỏ qua nội dung được trình quản lý mật khẩu đánh dấu.
+- `folder.cjs`, `docx.cjs`: thư mục người dùng mở cho FINE trong ô Hỏi nhanh (liệt kê, tìm, đọc, lưu docx/txt/md/csv/json). Chỉ trong đúng thư mục đó, hỏi trước mỗi lần lưu, giữ bản cũ khi trùng tên, không xóa và không chạy tệp. Quyền giữ tới khi đóng thư mục hoặc tắt ứng dụng. `app-preload.js` đặt móc quanh `claude.use('sample')` của trang để `page-quick.js` thêm 4 công cụ `pc_*` vào đúng lượt hỏi từ ô Hỏi nhanh; trang không tự gọi được, ứng dụng lấy từng yêu cầu rồi kiểm tra.
 - `robot-art.js`, `robot-art.css`: bộ vẽ robot, các mẫu, phần hiểu mô tả, cử động. `robots.*`: màn hình chọn và tạo robot.
 - `fineai-window.cjs`: cửa sổ FineAI, đăng nhập, mất mạng, cửa sổ kết nối, chụp màn hình.
 - `app-preload.js`: cầu nối `fineDesktop`; trang chỉ gửi số việc hôm nay, số quá hạn và tên việc đến giờ (`public/fine-app/desktop-link.mjs` ở repo `fine-ai`).
@@ -43,6 +45,6 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 ## Phát triển
 
-Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat`, `feature/v0.8-robots` hoặc `feature/v0.9-desktop-agent`.
+Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run test:folder` (thư mục trên máy), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat`, `feature/v0.8-robots`, `feature/v0.9-desktop-agent` hoặc `feature/v0.10-folders`.
 
 Các nhánh `feature/v0.3-*` là thử nghiệm máy chủ Staging riêng, đã được thay bằng cách trên.

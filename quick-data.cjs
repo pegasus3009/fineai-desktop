@@ -1,6 +1,6 @@
 'use strict';
 // Kiểm tra mọi dữ liệu đi qua ô Hỏi nhanh. Hàm thuần để kiểm thử được.
-const STATUS = new Set(['ready', 'loading', 'signed_out', 'offline', 'elsewhere', 'running', 'done', 'moved', 'busy', 'attachments', 'ok', 'missing', 'failed', 'idle', 'files', 'cancelled']);
+const STATUS = new Set(['ready', 'loading', 'signed_out', 'offline', 'elsewhere', 'running', 'done', 'moved', 'busy', 'attachments', 'ok', 'missing', 'failed', 'idle', 'files', 'cancelled', 'folder']);
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const status = v => (STATUS.has(v?.status) ? v.status : 'failed');
 const DUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
@@ -8,6 +8,12 @@ const ID = /^[\w:.-]{1,80}$/;
 function task(v) {
   const id = str(v?.id, 81), title = str(v?.title, 200).trim();
   return ID.test(id) ? { id, title: title || 'Việc chưa đặt tên', due: DUE.test(v.due) ? v.due : '', urgent: v.urgent === true, repeat: v.repeat === true } : null;
+}
+/** Một yêu cầu của FINE với thư mục đang mở. Đường dẫn được folder.cjs kiểm tra tiếp. */
+function need(v) {
+  const a = v?.args, path = a?.path === undefined || a?.path === null ? '' : a.path;
+  if (!ID.test(str(v?.id, 81)) || !['list', 'find', 'read', 'write'].includes(v.op) || typeof path !== 'string') return null;
+  return { id: v.id, op: v.op, path: path.slice(0, 401), query: str(a?.query, 200), content: v.op === 'write' && typeof a.content === 'string' && a.content.length <= 1_000_000 ? a.content : '' };
 }
 const acts = v => (Array.isArray(v) ? v : []).slice(0, 12).map(a => str(a, 200)).filter(Boolean);
 /** Dữ liệu từ trang FINE trước khi đưa vào ô Hỏi nhanh. */
@@ -20,6 +26,7 @@ function fromPage(v) {
   } else if (v?.task) out.task = task(v.task);
   if (Array.isArray(v?.items)) out.items = v.items.slice(0, 12).map(c => ({ id: str(c?.id, 81), title: str(c?.title, 120).trim() || 'Hội thoại chưa đặt tên', on: c?.on === true })).filter(c => ID.test(c.id));
   if (Array.isArray(v?.confirms)) out.confirms = v.confirms.slice(0, 6).filter(c => ID.test(c?.id)).map(c => ({ id: c.id, title: str(c.title, 120) || 'FINE cần bạn duyệt', lines: (Array.isArray(c.lines) ? c.lines : []).slice(0, 8).map(l => str(l, 4000)).filter(Boolean), status: str(c.status, 300), ready: c.ready === true }));
+  if (Array.isArray(v?.needs)) out.needs = v.needs.slice(0, 12).map(need).filter(Boolean);
   if (acts(v?.acts).length) out.acts = acts(v.acts);
   if (typeof v?.text === 'string') out.text = str(v.text, 40000);
   if (v?.review === true) out.review = true;

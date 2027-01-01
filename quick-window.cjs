@@ -1,12 +1,16 @@
 'use strict';
 // Ô Hỏi nhanh cạnh nhân vật: hỏi FINE, xem và đánh xong việc, thêm việc, ghi chú trên đúng tài khoản FineAI.
 // Ô này không giữ dữ liệu và không có phiên đăng nhập; mọi thứ đi qua trang FINE đang mở trong cửa sổ chính.
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, screen, shell } = require('electron');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const fineai = require('./fineai-window.cjs');
 const data = require('./quick-data.cjs');
 const capture = require('./capture.cjs');
+const local = require('./folder.cjs');
+const docx = require('./docx.cjs');
 
 const SIZE = { width: 400, height: 600 };
 let win = null, pinned = false, hiddenAt = 0, asking = false, anchor = () => null, answered = () => {}, changed = () => {}, hiding = () => {}, quitting = false, want = 'chat', holding = false, loaded = false, inbox = [], late = '';
@@ -51,13 +55,56 @@ function hide() { if (!win?.isVisible()) return; hiddenAt = Date.now(); win.hide
 // Bấm nhân vật khi ô đang mở: ô đã tự ẩn vì mất tiêu điểm, nên không mở lại ngay.
 function toggle(tab) { if (win?.isVisible() || Date.now() - hiddenAt < 300) hide(); else open(tab); }
 
+// Thư mục đang mở cho FINE: người dùng chọn bằng hộp thoại, chỉ giữ tới khi bỏ hoặc tắt ứng dụng.
+let folder = null, pending = null;
+const near = error => (error instanceof local.Refuse ? error.message : 'Chưa làm được việc này trên máy.');
+const reserved = () => ({ exact: [os.homedir()], tree: [app.getPath('appData'), process.env.LOCALAPPDATA, process.env.SystemRoot, process.env.ProgramData, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], app.getPath('userData')] });
+async function openFolder() {
+  holding = true;
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Chọn thư mục cho FINE làm việc', buttonLabel: 'Mở cho FINE', properties: ['openDirectory'] });
+    if (canceled || !filePaths[0]) return { status: 'cancelled' };
+    const dir = await fs.promises.realpath(filePaths[0]), wide = local.tooWide(dir, reserved()); if (wide) return { status: 'failed', text: wide };
+    closeFolder(); folder = { dir, name: path.basename(dir).slice(0, 80) };
+    return { status: 'ok', text: folder.name };
+  } finally { holding = false; win?.focus(); }
+}
+function closeFolder() { folder = null; pending?.end(false, 'Người dùng đã đóng thư mục.'); return { status: 'ok' }; }
+/** Hỏi người dùng rồi mới lưu. Nội dung được giữ ở đây nên đúng bản đã duyệt được ghi. */
+async function save(f, n) {
+  const bytes = !n.content.trim() ? Buffer.alloc(0) : /\.docx$/i.test(n.path) ? docx(n.content) : Buffer.from(n.content), plan = await local.planWrite(f.dir, n.path, bytes);
+  if (pending) throw new local.Refuse('Đang chờ duyệt một tệp khác.');
+  return new Promise(done => {
+    const card = { id: 'save-' + randomUUID(), title: `Lưu tệp vào thư mục ${f.name}?`, yes: plan.exists ? 'Lưu, giữ bản cũ' : 'Lưu', lines: [plan.rel, plan.exists ? 'Tên này đã có. Bản cũ được đổi tên và giữ lại cạnh bản mới.' : ''].filter(Boolean), preview: n.content, status: '', ready: true };
+    const end = (ok, why) => { clearTimeout(timer); pending = null; done(ok ? { ok: true, duong_dan: plan.rel, da_lam: 'Đã lưu tệp: ' + plan.rel } : { loi: why }); win?.webContents.send('quick:changed'); };
+    const timer = setTimeout(() => end(false, 'Người dùng chưa duyệt. Chưa lưu.'), 240000);
+    pending = { card, end, run: async approve => {
+      if (!approve) { end(false, 'Người dùng không đồng ý lưu. Chưa lưu.'); return 'Đã hủy, chưa lưu.'; }
+      try { await local.write(f.dir, n.path, bytes, plan.exists); end(true); return 'Đã lưu.'; } catch (error) { end(false, near(error)); return near(error); }
+    } };
+    win?.webContents.send('quick:changed');
+    if (!win?.isVisible()) answered(`Lưu tệp ${plan.rel} vào thư mục ${f.name}?`, true);
+  });
+}
+async function serve(f, n) {
+  const say = { list: 'Đang xem thư mục', find: 'Đang tìm tệp', read: 'Đang đọc ' + path.basename(n.path), write: 'Đang chờ bạn duyệt' }[n.op];
+  win?.webContents.send('quick:doing', say);
+  let result;
+  try {
+    if (!f || folder !== f) throw new local.Refuse('Người dùng đã đóng thư mục.');
+    result = n.op === 'list' ? await local.list(f.dir, n.path) : n.op === 'find' ? await local.find(f.dir, n.query, n.path) : n.op === 'read' ? await local.read(f.dir, n.path) : await save(f, n);
+  } catch (error) { if (!(error instanceof local.Refuse)) console.error('Folder', n.op, error.code || error.name); result = { loi: near(error) }; }
+  if (n.op !== 'read') win?.webContents.send('quick:doing', 'Đang trả lời');
+  await fineai.quick('give', { id: n.id, result });
+}
+
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function ask(text, files) {
   if (asking) return { status: 'busy' };
-  asking = true;
+  asking = true; const f = folder;
   fineai.keepAwake(true);
   try {
-    let r = data.fromPage(await fineai.quick('ask', { text, files }));
+    let r = data.fromPage(await fineai.quick('ask', f ? { text: `${text}\n\n📁 Tệp trong thư mục: ${f.name}`, files, folder: f.name } : { text, files }));
     if (r.status !== 'running') return r;
     for (let misses = 0; r.status === 'running';) {
       await wait(350);
@@ -65,11 +112,12 @@ async function ask(text, files) {
       // Trang tải lại giữa chừng: không tự gửi lại, chỉ báo cho người dùng.
       if (!['running', 'done', 'moved'].includes(next.status)) { if (++misses > 8) return { status: 'moved' }; continue; }
       misses = 0; r = next;
+      for (const n of r.needs || []) void serve(f, n).catch(error => console.error('Folder', error.message));
       if (r.status === 'running') win?.webContents.send('quick:partial', r.text || '');
     }
     if (r.status === 'done' && !win?.isVisible()) answered(r.text || '', !!r.confirms?.some(c => c.ready));
     return r;
-  } finally { asking = false; fineai.keepAwake(false); }
+  } finally { asking = false; pending?.end(false, 'Lượt hỏi đã dừng.'); fineai.keepAwake(false); }
 }
 // Tệp chọn trong hộp thoại của Windows. Chỉ đọc đúng tệp người dùng chọn.
 async function pick() {
@@ -120,11 +168,12 @@ async function clip() {
   return v.text.length < 12 || v.text.length > 15000 ? { status: 'ok' } : { status: 'ok', text: v.text };
 }
 const OPS = {
-  state: async () => ({ ...data.fromPage(await fineai.quick('state')), asking }),
+  state: async () => { const r = data.fromPage(await fineai.quick('state')); return { ...r, asking, folder: folder?.name || '', confirms: [...(r.confirms || []), ...(pending ? [pending.card] : [])] }; },
+  folder: openFolder, folderClose: closeFolder, folderShow: async () => { if (folder) await shell.openPath(folder.dir); return { status: 'ok' }; },
   ask: v => { const q = data.question(v?.text), f = data.files(v?.files); return f.error ? { status: 'files', text: f.error } : q ? ask(q, f.files) : { status: 'failed' }; },
   pick, capture: shot, clip, clipUsed: () => { seen = last; return { status: 'ok' }; },
   inbox: () => { loaded = true; const text = late; late = ''; return { status: 'ok', files: inbox.splice(0), text }; },
-  confirm: async v => { const id = data.taskId(v?.id); return id && typeof v.approve === 'boolean' ? data.fromPage(await fineai.quick('confirm', { id, approve: v.approve })) : { status: 'failed' }; },
+  confirm: async v => { const id = data.taskId(v?.id); if (pending && id === pending.card.id && typeof v.approve === 'boolean') return { status: 'ok', text: await pending.run(v.approve) }; return id && typeof v.approve === 'boolean' ? data.fromPage(await fineai.quick('confirm', { id, approve: v.approve })) : { status: 'failed' }; },
   recent: async () => data.fromPage(await fineai.quick('recent')),
   openChat: async v => { const id = data.taskId(v); return asking || !id ? { status: 'busy' } : data.fromPage(await fineai.quick('openChat', id)); },
   fresh: async () => (asking ? { status: 'busy' } : data.fromPage(await fineai.quick('fresh'))),
