@@ -19,6 +19,7 @@ function fromPage(v) {
     out.tasks = (Array.isArray(v.tasks) ? v.tasks : []).slice(0, 60).map(task).filter(Boolean);
   } else if (v?.task) out.task = task(v.task);
   if (Array.isArray(v?.items)) out.items = v.items.slice(0, 12).map(c => ({ id: str(c?.id, 81), title: str(c?.title, 120).trim() || 'Hội thoại chưa đặt tên', on: c?.on === true })).filter(c => ID.test(c.id));
+  if (Array.isArray(v?.confirms)) out.confirms = v.confirms.slice(0, 6).filter(c => ID.test(c?.id)).map(c => ({ id: c.id, title: str(c.title, 120) || 'FINE cần bạn duyệt', lines: (Array.isArray(c.lines) ? c.lines : []).slice(0, 8).map(l => str(l, 4000)).filter(Boolean), status: str(c.status, 300), ready: c.ready === true }));
   if (acts(v?.acts).length) out.acts = acts(v.acts);
   if (typeof v?.text === 'string') out.text = str(v.text, 40000);
   if (v?.review === true) out.review = true;

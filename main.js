@@ -34,7 +34,7 @@ function sendRobot(){if(win&&!win.isDestroyed())win.webContents.send('robot-stat
 function sendLook(){if(robotLook&&win&&!win.isDestroyed())win.webContents.send('robot-look',robotLook);}
 let alertTab='tasks';function openQuick(tab){robotAlert=false;sendRobot();if(tab)quick.open(tab);else quick.toggle();}
 function notify(title,body,tab){robotAlert=true;alertTab=tab;sendRobot();if(!Notification.isSupported())return;const n=new Notification({title,body});notes.add(n);n.on('click',()=>{notes.delete(n);openQuick(tab);});n.on('close',()=>notes.delete(n));n.show();}
-quick.setup({anchor:()=>win&&!win.isDestroyed()&&win.isVisible()?win.getBounds():null,changed:on=>{quickOpen=on;},hiding:on=>{if(!win||win.isDestroyed())return;if(on)win.hide();else if(!manualHidden&&!hiddenByFull)win.showInactive();},answered:text=>notify('FINE đã trả lời',text.replace(/[*#`>|]/g,'').replace(/\s+/g,' ').trim().slice(0,160)||'Bấm để xem câu trả lời.','chat')});
+quick.setup({anchor:()=>win&&!win.isDestroyed()&&win.isVisible()?win.getBounds():null,changed:on=>{quickOpen=on;},hiding:on=>{if(!win||win.isDestroyed())return;if(on)win.hide();else if(!manualHidden&&!hiddenByFull)win.showInactive();},answered:(text,confirm)=>notify(confirm?'FINE cần bạn duyệt trước khi gửi':'FINE đã trả lời',text.replace(/[*#`>|]/g,'').replace(/\s+/g,' ').trim().slice(0,160)||'Bấm để xem câu trả lời.','chat')});
 fineai.onShell(name=>{if(name==='quick')openQuick('chat');else openSettings();});
 fineai.onRobot((type,v)=>{if(type==='look'){robotLook=v;sendLook();return;}if(type==='state'){robotState=v;sendRobot();return;}if(fineai.focused())return;notify('FineAI nhắc việc',v.title,'tasks');});
 // Thay thực đơn tiếng Anh mặc định; giữ các phím tắt quen thuộc của cửa sổ.

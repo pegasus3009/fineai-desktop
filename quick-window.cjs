@@ -67,7 +67,7 @@ async function ask(text, files) {
       misses = 0; r = next;
       if (r.status === 'running') win?.webContents.send('quick:partial', r.text || '');
     }
-    if (r.status === 'done' && !win?.isVisible()) answered(r.text || '');
+    if (r.status === 'done' && !win?.isVisible()) answered(r.text || '', !!r.confirms?.some(c => c.ready));
     return r;
   } finally { asking = false; fineai.keepAwake(false); }
 }
@@ -124,6 +124,7 @@ const OPS = {
   ask: v => { const q = data.question(v?.text), f = data.files(v?.files); return f.error ? { status: 'files', text: f.error } : q ? ask(q, f.files) : { status: 'failed' }; },
   pick, capture: shot, clip, clipUsed: () => { seen = last; return { status: 'ok' }; },
   inbox: () => { loaded = true; const text = late; late = ''; return { status: 'ok', files: inbox.splice(0), text }; },
+  confirm: async v => { const id = data.taskId(v?.id); return id && typeof v.approve === 'boolean' ? data.fromPage(await fineai.quick('confirm', { id, approve: v.approve })) : { status: 'failed' }; },
   recent: async () => data.fromPage(await fineai.quick('recent')),
   openChat: async v => { const id = data.taskId(v); return asking || !id ? { status: 'busy' } : data.fromPage(await fineai.quick('openChat', id)); },
   fresh: async () => (asking ? { status: 'busy' } : data.fromPage(await fineai.quick('fresh'))),

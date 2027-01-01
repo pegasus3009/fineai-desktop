@@ -98,11 +98,24 @@ app.whenReady().then(async () => {
     assert.equal(await page('window.__sent.length'), before); assert.equal(await page('window.fineDocumentHost.attachments().length'), 0);
     await q(`document.querySelector('#files .chip button').click(); document.getElementById('q').value = ''; true`);
     console.log('OK gửi tệp và ảnh');
+    // FINE soạn tin Zalo: chưa bấm thì chưa gửi; bấm Gửi gửi đúng một lần, bấm Hủy thì không gửi.
+    const send = text => q(`document.getElementById('q').value = ${JSON.stringify(text)}; document.getElementById('ask').requestSubmit()`);
+    await send('gửi Zalo cho anh Nam'); await done();
+    await until('thẻ duyệt', () => q(`document.querySelectorAll('.ok .primary').length === 1 && /Anh Nam/.test(document.getElementById('confirms').textContent) && document.getElementById('confirms').textContent.includes('<b>nhé</b>')`));
+    assert.deepEqual(await page('window.__zalo'), []); await shot(quick.window().webContents, 'hoi-nhanh-duyet.png');
+    await q(`(() => { const b = document.querySelector('.ok .primary'); b.click(); b.click(); })()`);
+    await until('đã gửi', () => q(`/Đã gửi Zalo/.test(document.getElementById('confirms').textContent)`)); const sentZalo = await page('window.__zalo');
+    assert.equal(sentZalo.length, 1); assert.equal(sentZalo[0].action, 'approve');
+    await send('gửi Zalo lần nữa'); await done(); await until('thẻ duyệt thứ hai', () => q(`!!document.querySelector('.ok .primary')`));
+    await q(`document.querySelector('.ok .ghost').click()`); await until('đã hủy', () => q(`/Đã huỷ, chưa gửi/.test(document.getElementById('confirms').textContent)`));
+    assert.deepEqual((await page('window.__zalo')).map(v => v.action), ['approve', 'cancel_proposal']);
+    console.log('OK duyệt gửi Zalo');
+    const count = await page('window.__sent.length');
     // Nội dung vừa chép: chỉ mời dùng; bấm Tóm tắt mới gửi; dùng rồi thì không mời lại.
     const { clipboard, screen } = require('electron');
     quick.hide(); await clipboard.writeText('Kính gửi anh, hợp đồng cần ký trước thứ Sáu tuần này.'); quick.open('chat');
     await until('mời dùng nội dung vừa chép', () => q(`!document.getElementById('clip').hidden && /hợp đồng/.test(document.getElementById('clipText').textContent)`));
-    assert.equal(await page('window.__sent.length'), before); await shot(quick.window().webContents, 'hoi-nhanh-vua-chep.png');
+    assert.equal(await page('window.__sent.length'), count); await shot(quick.window().webContents, 'hoi-nhanh-vua-chep.png');
     await q(`document.querySelector('#clipDo button').click()`); await wait(300); await done();
     assert.match(await page('window.__sent.at(-1)'), /^Tóm tắt[^]*hợp đồng cần ký/);
     quick.hide(); quick.open('chat'); await wait(500); assert.equal(await q(`document.getElementById('clip').hidden`), true);

@@ -14,9 +14,31 @@
   const sheetOpen = () => !!$('scrim') && !$('scrim').hidden;
   let job = null;
 
+  // Thẻ chờ duyệt mà trang đang hiện: gửi Zalo duyệt được ngay, thẻ điều phối thì mời mở cửa sổ chính.
+  // Đọc và bấm đúng thẻ của trang, nên điều kiện, hạn 3 phút và chống gửi hai lần vẫn do trang giữ.
+  const line = e => text(e?.textContent, 4000).trim();
+  function confirms() {
+    const zalo = [...document.querySelectorAll('[id^="zalo-proposal-"]')].slice(-3).map(card => {
+      const [yes, no] = card.querySelectorAll('.row button'), status = line(card.querySelector('[role=status]'));
+      const lines = [...card.children].filter(e => e.tagName === 'P' && e.getAttribute('role') !== 'status').map(line).filter(Boolean);
+      return { id: card.id, title: line(card.querySelector('strong')), lines, status, ready: !!yes && !!no && !yes.disabled && !status };
+    });
+    const office = [...document.querySelectorAll('.office-confirm-card')].slice(-3).filter(c => c.querySelector('.btn.primary')).map((card, i) => ({ id: 'office-' + i, title: line(card.querySelector('strong')), lines: [line(card.querySelector('p'))], status: '', ready: false }));
+    return [...zalo, ...office];
+  }
+  async function confirmCard({ id, approve }) {
+    const card = id.startsWith('zalo-proposal-') && document.getElementById(id), [yes, no] = card ? card.querySelectorAll('.row button') : [];
+    if (!yes || !no || yes.disabled) return { status: 'missing' };
+    (approve ? yes : no).click();
+    const now = () => line(card.querySelector('[role=status]'));
+    for (const end = Date.now() + 60000; Date.now() < end && (!now() || /^Đang/.test(now()));) await new Promise(r => setTimeout(r, 200));
+    return { status: 'ok', text: now() };
+  }
+
   function state() {
     if (!host.ready()) return { status: window.fineAuthRequired ? 'signed_out' : 'loading' };
     return {
+      confirms: confirms(),
       status: 'ready', busy: !!chat.sending, title: text(document.querySelector('#fcvBar .fcv-title')?.textContent, 120),
       log: chat.log.slice(-20).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: text(m.content, 12000) + (m.files?.length ? '\n📎 ' + m.files.map(f => text(f.n, 80)).join(', ') : ''), acts: (m.acts || []).slice(0, 12).map(a => text(a, 200)) })),
       tasks: tasks().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 60).map(row),
@@ -58,7 +80,7 @@
   }
   // Trả lại phần đang gõ dở trong cửa sổ chính.
   function restore() { const input = $('cin'); if (job.draft && (!input.value || input.value === job.question)) { input.value = job.draft; input.dispatchEvent(new Event('input', { bubbles: true })); } else if (input.value === job.question) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); } }
-  function poll() {
+  async function poll() {
     if (!job || job.attaching) return { status: 'idle' };
     const log = chat.log;
     if (!job.accepted) {
@@ -68,7 +90,8 @@
     }
     if (chat.sending) return { status: 'running', text: text(document.querySelector('#chat > .msg.a:last-child .md')?.innerText, 12000) };
     const last = log.at(-1), review = !job.sheet && sheetOpen(); job = null;
-    return last?.role === 'assistant' ? { status: 'done', text: text(last.content, 40000), review, acts: (last.acts || []).map(a => text(a, 200)) } : { status: 'moved' };
+    await new Promise(r => setTimeout(r, 500)); // trang gắn thẻ duyệt ngay sau khi trả lời xong
+    return last?.role === 'assistant' ? { status: 'done', text: text(last.content, 40000), review, confirms: confirms(), acts: (last.acts || []).map(a => text(a, 200)) } : { status: 'moved' };
   }
   async function fresh() {
     if (chat.sending || job) return { status: 'busy' };
@@ -94,6 +117,6 @@
     const b = document.createElement('button'); b.hidden = true; b.dataset.toggle = id; document.body.append(b); b.click(); b.remove();
     return { status: !!find()?.done !== !!was.done ? 'ok' : 'failed' };
   }
-  window.__fineQuick = Object.freeze({ state, ask, poll, fresh, recent, openChat, addTask, addNote, toggle });
+  window.__fineQuick = Object.freeze({ state, ask, poll, confirm: confirmCard, fresh, recent, openChat, addTask, addNote, toggle });
   return true;
 })()

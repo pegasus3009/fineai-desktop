@@ -44,7 +44,7 @@ async function refresh() {
   } else {
     $('sub').textContent = asking ? 'Đang trả lời' : s.title || 'Hội thoại mới';
     if (!asking) drawLog(s.log);
-    drawTasks(s.tasks);
+    drawTasks(s.tasks); drawConfirms(s.confirms || []);
     if (was !== 'ready') show(tab);
   }
   if (document.visibilityState === 'visible') retry = setTimeout(refresh, gate ? 1500 : 8000);
@@ -77,6 +77,24 @@ window.quick.onPartial(text => { if (!live) return; const stick = bottom(); live
 function grow() { const q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 130) + 'px'; }
 $('q').oninput = grow;
 $('q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } };
+/* ---------- thẻ chờ duyệt ---------- */
+let confirmKey = '', deciding = false;
+function drawConfirms(list) {
+  const key = JSON.stringify(list); if (deciding || key === confirmKey) return; confirmKey = key;
+  const box = $('confirms'); box.hidden = !list.length;
+  box.replaceChildren(...list.map(c => {
+    const card = el('div', 'ok'), row = el('div', 'when'); card.append(el('b', '', c.title), ...c.lines.map(l => el('p', '', l)));
+    if (c.status) { card.append(el('small', '', c.status)); return card; }
+    if (!c.ready) { const open = chipButton('Xem trong FineAI', () => void call('main'), 'ghost'); row.append(open); card.append(row); return card; }
+    const decide = async approve => {
+      if (deciding) return; deciding = true; yes.disabled = no.disabled = true; const s = el('small', '', approve ? 'Đang gửi…' : 'Đang hủy…'); card.append(s);
+      let r; try { r = await call('confirm', { id: c.id, approve }); } catch { r = {}; }
+      deciding = false; s.textContent = r.text || 'Chưa xác nhận được kết quả. Mở FineAI để kiểm tra, không gửi lại.'; row.remove();
+    };
+    const yes = chipButton('Gửi', () => void decide(true), 'primary'), no = chipButton('Hủy', () => void decide(false), 'ghost');
+    row.append(yes, no); card.append(row); return card;
+  }));
+}
 /* ---------- tệp, ảnh chụp, nội dung vừa chép ---------- */
 let files = [], copied = '';
 const isImage = f => /\.(png|jpe?g|webp)$/i.test(f.name);
