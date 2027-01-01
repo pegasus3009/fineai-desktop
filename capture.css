@@ -1,0 +1,4 @@
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:#000;cursor:crosshair;user-select:none}
+#shot{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#dim{position:fixed;inset:0;background:rgba(5,10,22,.45)}
+#box{position:fixed;border:2px solid #5ce1ff;box-shadow:0 0 0 9999px rgba(5,10,22,.5)}.on #dim{display:none}
+#tip{position:fixed;top:24px;left:50%;transform:translateX(-50%);margin:0;padding:10px 16px;border-radius:12px;background:#111b2e;color:#eaf2ff;font:14px "Segoe UI",system-ui,sans-serif;pointer-events:none;white-space:nowrap}.on #tip{display:none}

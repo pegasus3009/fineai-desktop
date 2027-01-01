@@ -1,7 +1,7 @@
 name: FineAI Desktop Windows x64
 on:
   push:
-    branches: ['feature/v0.4-unified', 'feature/v0.5-robot-link', 'feature/v0.7-quick-chat', 'feature/v0.8-robots']
+    branches: ['feature/v0.4-unified', 'feature/v0.5-robot-link', 'feature/v0.7-quick-chat', 'feature/v0.8-robots', 'feature/v0.9-desktop-agent']
 permissions:
   contents: read
 concurrency:

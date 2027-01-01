@@ -74,10 +74,66 @@ app.whenReady().then(async () => {
     await pet.webContents.executeJavaScript('window.fine.open()');
     await until('bấm nhân vật mở câu trả lời', () => quick.window().isVisible() && q(`!document.getElementById('chat').hidden`));
     // Đang có tệp chưa gửi ở cửa sổ chính: không gửi nhầm tệp.
-    await page(`window.fineDocumentHost.attachText([{ name: 'a.txt', text: 'x' }])`);
+    await page(`document.getElementById('fFile').onchange({ target: { files: [new File(['x'], 'a.txt')], value: '' } }); true`); await wait(300);
     await q(`document.getElementById('q').value = 'Không được gửi'; document.getElementById('ask').requestSubmit()`);
     await until('báo tệp đính kèm', () => q(`/tệp đính kèm/.test(document.getElementById('askNote').textContent) && document.getElementById('q').value === 'Không được gửi'`));
     assert.equal(await page('window.__sent.length'), 2);
+    await page(`document.querySelectorAll('#atts [data-rmatt]').forEach(b => b.click())`);
+    // Gửi ảnh và tệp: trang nhận đúng tệp, AI nhận ảnh và nội dung chữ; thao tác FINE đã làm hiện dưới câu trả lời.
+    const PNG = require('electron').nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.png')).resize({ width: 200 }).toPNG().toString('base64');
+    const done = () => until('trả lời xong', () => q(`!document.querySelector('.m.live') && !document.getElementById('send').disabled`), 30000);
+    quick.drop([{ name: 'ảnh.png', data: PNG }, { name: 'bảng kê.txt', data: Buffer.from('Nội dung bảng kê tháng 12').toString('base64') }, { name: 'la.exe', data: 'AAAA' }]);
+    await until('tệp hiện trong ô', () => q(`document.querySelectorAll('#files .chip').length === 2 && /bỏ qua/.test(document.getElementById('askNote').textContent)`));
+    await shot(quick.window().webContents, 'hoi-nhanh-tep.png');
+    await q(`document.getElementById('q').value = 'Đọc giúp và tạo việc thử'; document.getElementById('ask').requestSubmit()`); await done();
+    assert.equal(await page('window.__sent.at(-1)'), 'Đọc giúp và tạo việc thử', await q(`document.getElementById('askNote').textContent`) + ' / ' + await page(`JSON.stringify(window.fineDocumentHost.attachments().map(a => [a.name, a.loading, a.error])) + document.getElementById('toastTxt').textContent`)); assert.equal((await page('window.__images')).length, 1); assert.match(await page('window.__prompt'), /Nội dung bảng kê tháng 12/);
+    await until('thao tác đã làm', () => q(`/Đã tạo việc: Việc FINE tự tạo/.test(document.querySelector('.did')?.textContent || '')`));
+    assert.equal(await q(`document.querySelectorAll('#files .chip').length`), 0); assert.equal(await page('window.fineDocumentHost.attachments().length'), 0);
+    await shot(quick.window().webContents, 'hoi-nhanh-thao-tac.png');
+    // Tệp hỏng: không gửi, giữ câu hỏi và tệp, không để sót tệp ở cửa sổ chính.
+    const before = await page('window.__sent.length');
+    quick.drop([{ name: 'hỏng.txt', data: Buffer.from('HỎNG').toString('base64') }]); await until('tệp hỏng', () => q(`document.querySelectorAll('#files .chip').length === 1`));
+    await q(`document.getElementById('q').value = 'Đọc tệp hỏng'; document.getElementById('ask').requestSubmit()`); await done();
+    assert.match(await q(`document.getElementById('askNote').textContent`), /Tệp bị hỏng/); assert.equal(await q(`document.getElementById('q').value`), 'Đọc tệp hỏng'); assert.equal(await q(`document.querySelectorAll('#files .chip').length`), 1);
+    assert.equal(await page('window.__sent.length'), before); assert.equal(await page('window.fineDocumentHost.attachments().length'), 0);
+    await q(`document.querySelector('#files .chip button').click(); document.getElementById('q').value = ''; true`);
+    console.log('OK gửi tệp và ảnh');
+    // Nội dung vừa chép: chỉ mời dùng; bấm Tóm tắt mới gửi; dùng rồi thì không mời lại.
+    const { clipboard, screen } = require('electron');
+    quick.hide(); await clipboard.writeText('Kính gửi anh, hợp đồng cần ký trước thứ Sáu tuần này.'); quick.open('chat');
+    await until('mời dùng nội dung vừa chép', () => q(`!document.getElementById('clip').hidden && /hợp đồng/.test(document.getElementById('clipText').textContent)`));
+    assert.equal(await page('window.__sent.length'), before); await shot(quick.window().webContents, 'hoi-nhanh-vua-chep.png');
+    await q(`document.querySelector('#clipDo button').click()`); await wait(300); await done();
+    assert.match(await page('window.__sent.at(-1)'), /^Tóm tắt[^]*hợp đồng cần ký/);
+    quick.hide(); quick.open('chat'); await wait(500); assert.equal(await q(`document.getElementById('clip').hidden`), true);
+    // Mật khẩu chép từ trình quản lý mật khẩu không được mời; ảnh vừa chép thì được.
+    const { ClipboardItem } = require('electron');
+    quick.hide(); await clipboard.write([new ClipboardItem({ 'text/plain': 'mat-khau-rat-bi-mat-123', 'electron application/osclipboard;format="ExcludeClipboardContentFromMonitorProcessing"': new Blob(['1']) })]);
+    assert.equal(await clipboard.readText(), 'mat-khau-rat-bi-mat-123'); quick.open('chat'); await wait(600); assert.equal(await q(`document.getElementById('clip').hidden`), true);
+    quick.hide(); await clipboard.write([new ClipboardItem({ 'image/png': new Blob([Buffer.from(PNG, 'base64')], { type: 'image/png' }) })]); quick.open('chat');
+    await until('mời gửi ảnh vừa chép', () => q(`!document.getElementById('clip').hidden && /ảnh vừa chép/.test(document.getElementById('clipText').textContent)`));
+    await q(`document.querySelector('#clipDo button').click()`); await until('ảnh vừa chép trong ô', () => q(`document.querySelectorAll('#files .chip img').length === 1`)); await q(`document.querySelector('#files .chip button').click()`);
+    console.log('OK nội dung vừa chép');
+    // Chụp một vùng màn hình.
+    const capture = require('../capture.cjs');
+    const board = new BrowserWindow({ x: 0, y: 0, width: 640, height: 520, frame: false, show: false, backgroundColor: '#ff8800' }); await board.loadURL('data:text/html,<body style="background:%23ff8800">'); board.showInactive(); board.moveTop(); await wait(500);
+    const drag = async (x, y, x2, y2) => { const wc = capture.window().webContents, base = { button: 'left', clickCount: 1 }; wc.sendInputEvent({ type: 'mouseDown', x, y, ...base }); wc.sendInputEvent({ type: 'mouseMove', x: x2, y: y2, ...base }); await wait(150); await shot(wc, 'chon-vung-chup.png'); wc.sendInputEvent({ type: 'mouseUp', x: x2, y: y2, ...base }); };
+    void q(`document.getElementById('shot').click()`); await until('màn chọn vùng', () => capture.window()?.isVisible(), 20000); await wait(300);
+    assert.equal(quick.window().isVisible(), false); await drag(100, 100, 500, 350);
+    await until('ảnh chụp trong ô', () => quick.window().isVisible() && q(`document.querySelectorAll('#files .chip img').length === 1`));
+    const size = await q(`(async () => { const i = document.querySelector('#files img'); await i.decode(); return [i.naturalWidth, i.naturalHeight]; })()`), k = screen.getPrimaryDisplay().scaleFactor;
+    assert.ok(Math.abs(size[0] - 400 * k) <= 2 && Math.abs(size[1] - 250 * k) <= 2, String(size));
+    const pixel = await q(`(() => { const i = document.querySelector('#files img'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 1; x.drawImage(i, i.naturalWidth / 2, i.naturalHeight / 2, 1, 1, 0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; })()`);
+    assert.ok(pixel[0] > 230 && Math.abs(pixel[1] - 136) < 25 && pixel[2] < 40, 'màu ảnh chụp ' + pixel); board.destroy();
+    await shot(quick.window().webContents, 'hoi-nhanh-anh-chup.png'); await q(`document.querySelector('#files .chip button').click()`);
+    void q(`document.getElementById('shot').click()`); await until('màn chọn vùng lần hai', () => capture.window()?.isVisible(), 20000); await wait(300);
+    capture.window().webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); await until('bỏ chụp', () => !capture.window() && quick.window().isVisible()); assert.equal(await q(`document.querySelectorAll('#files .chip').length`), 0);
+    await until('nhân vật hiện lại', () => pet.isVisible());
+    console.log('OK chụp màn hình');
+    await page('window.__useChats()'); await q(`document.getElementById('recent').click()`);
+    await until('hội thoại gần đây', () => q(`document.querySelectorAll('#chats button').length === 2`)); await shot(quick.window().webContents, 'hoi-nhanh-gan-day.png');
+    await q(`document.querySelectorAll('#chats button')[1].click()`); await until('mở hội thoại cũ', () => q(`/Câu cũ của c3/.test(document.getElementById('log').textContent)`));
+    console.log('OK hội thoại gần đây');
     fineai.show(); await wait(2500); await shot(fineai.page(), 'fineai-co-tai-khoan.png'); await shot(fineai.window().webContents, 'thanh-ung-dung.png');
     finish('OK báo trả lời và bảo vệ tệp đính kèm');
   } catch (e) { console.error('FAIL', e); app.exit(1); }

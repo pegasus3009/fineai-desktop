@@ -1,17 +1,17 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const TOGGLES = ['walking', 'autoHide', 'quickKey', 'autoStart'], FIELDS = ['scale', 'performanceMode', ...TOGGLES];
+const TOGGLES = ['walking', 'autoHide', 'autoStart'], FIELDS = ['scale', 'performanceMode', 'quickKey', ...TOGGLES];
 let version = '';
 function show(v) {
-  $('skinName').textContent = v.skinName; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode;
+  $('skinName').textContent = v.skinName; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode; $('quickKey').value = v.quickKey;
   for (const k of TOGGLES) $(k).checked = v[k];
   version = v.version;
-  $('keyNote').textContent = v.quickKey && !v.quickKeyOk ? 'Ứng dụng khác đang giữ phím này. Tắt phím đó ở ứng dụng kia rồi bật lại.' : 'Dùng được khi đang ở ứng dụng khác.';
+  $('keyNote').textContent = v.quickKey && !v.quickKeyOk ? 'Ứng dụng khác đang giữ phím này. Hãy chọn phím khác.' : 'Dùng được khi đang ở ứng dụng khác.';
 }
 // Đổi là áp dụng ngay, không cần nút Lưu.
 async function apply(reset) {
   try {
-    show(await window.settings.write(reset ? { reset: true } : { scale: Number($('scale').value), performanceMode: $('performanceMode').value, ...Object.fromEntries(TOGGLES.map(k => [k, $(k).checked])) }));
+    show(await window.settings.write(reset ? { reset: true } : { scale: Number($('scale').value), performanceMode: $('performanceMode').value, quickKey: $('quickKey').value, ...Object.fromEntries(TOGGLES.map(k => [k, $(k).checked])) }));
     $('status').textContent = reset ? 'Đã khôi phục mặc định' : 'Đã lưu';
   } catch { $('status').textContent = 'Chưa lưu được. Thử lại.'; }
 }

@@ -1,6 +1,6 @@
 # FineAI Desktop
 
-Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là cổng giao tiếp nhanh: bấm vào (hoặc Ctrl+Shift+Space) để hỏi FINE, xem, thêm và đánh xong việc, ghi chú; bấm đúp để mở cửa sổ chính. Nhân vật hiện đúng Robot đang dùng trên web, số việc hôm nay và báo khi một việc đến giờ.
+Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là cổng giao tiếp nhanh: bấm vào (hoặc Ctrl+Shift+Space) để hỏi FINE, gửi tệp, ảnh, ảnh chụp màn hình hay đoạn vừa chép, xem, thêm và đánh xong việc, ghi chú; bấm đúp để mở cửa sổ chính. Nhân vật hiện đúng Robot đang dùng trên web, số việc hôm nay và báo khi một việc đến giờ.
 
 | Nền tảng | Cách chạy | Dữ liệu |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 ## Cấu trúc
 
 - `main.js`: nhân vật, khay hệ thống, cài đặt.
+- `capture.*`: chụp một vùng màn hình để hỏi. `quick-window.cjs`: tệp gửi kèm, nội dung vừa chép, hội thoại gần đây. Clipboard chỉ được xem khi ô Hỏi nhanh mở, không tự gửi, và bỏ qua nội dung được trình quản lý mật khẩu đánh dấu.
 - `robot-art.js`, `robot-art.css`: bộ vẽ robot, các mẫu, phần hiểu mô tả, cử động. `robots.*`: màn hình chọn và tạo robot.
 - `fineai-window.cjs`: cửa sổ FineAI, đăng nhập, mất mạng, cửa sổ kết nối, chụp màn hình.
 - `app-preload.js`: cầu nối `fineDesktop`; trang chỉ gửi số việc hôm nay, số quá hạn và tên việc đến giờ (`public/fine-app/desktop-link.mjs` ở repo `fine-ai`).
@@ -42,6 +43,6 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 ## Phát triển
 
-Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat` hoặc `feature/v0.8-robots`.
+Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat`, `feature/v0.8-robots` hoặc `feature/v0.9-desktop-agent`.
 
 Các nhánh `feature/v0.3-*` là thử nghiệm máy chủ Staging riêng, đã được thay bằng cách trên.

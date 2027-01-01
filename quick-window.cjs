@@ -1,13 +1,15 @@
 'use strict';
 // Ô Hỏi nhanh cạnh nhân vật: hỏi FINE, xem và đánh xong việc, thêm việc, ghi chú trên đúng tài khoản FineAI.
 // Ô này không giữ dữ liệu và không có phiên đăng nhập; mọi thứ đi qua trang FINE đang mở trong cửa sổ chính.
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, screen } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const fineai = require('./fineai-window.cjs');
 const data = require('./quick-data.cjs');
+const capture = require('./capture.cjs');
 
 const SIZE = { width: 400, height: 600 };
-let win = null, pinned = false, hiddenAt = 0, asking = false, anchor = () => null, answered = () => {}, changed = () => {}, quitting = false, want = 'chat';
+let win = null, pinned = false, hiddenAt = 0, asking = false, anchor = () => null, answered = () => {}, changed = () => {}, hiding = () => {}, quitting = false, want = 'chat', holding = false, loaded = false, inbox = [], late = '';
 app.on('before-quit', () => { quitting = true; });
 
 function create() {
@@ -19,9 +21,9 @@ function create() {
   win.setAlwaysOnTop(true, 'floating');
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  win.on('blur', () => { if (!pinned && !win.webContents.isDevToolsOpened()) hide(); });
+  win.on('blur', () => { if (!pinned && !holding && !win.webContents.isDevToolsOpened()) hide(); });
   win.on('close', e => { if (!quitting) { e.preventDefault(); hide(); } });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; loaded = false; });
   void win.loadFile(path.join(__dirname, 'quick.html'));
 }
 function place() {
@@ -50,12 +52,12 @@ function hide() { if (!win?.isVisible()) return; hiddenAt = Date.now(); win.hide
 function toggle(tab) { if (win?.isVisible() || Date.now() - hiddenAt < 300) hide(); else open(tab); }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function ask(text) {
+async function ask(text, files) {
   if (asking) return { status: 'busy' };
   asking = true;
   fineai.keepAwake(true);
   try {
-    let r = data.fromPage(await fineai.quick('ask', text));
+    let r = data.fromPage(await fineai.quick('ask', { text, files }));
     if (r.status !== 'running') return r;
     for (let misses = 0; r.status === 'running';) {
       await wait(350);
@@ -69,9 +71,61 @@ async function ask(text) {
     return r;
   } finally { asking = false; fineai.keepAwake(false); }
 }
+// Tệp chọn trong hộp thoại của Windows. Chỉ đọc đúng tệp người dùng chọn.
+async function pick() {
+  holding = true;
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Gửi tệp cho FINE', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Tài liệu và ảnh', extensions: data.EXTENSIONS }] });
+    if (canceled) return { status: 'cancelled' };
+    const files = [], bad = [];
+    for (const p of filePaths.slice(0, 10)) {
+      const name = path.basename(p);
+      try { if ((await fs.promises.stat(p)).size > data.MAX_FILE) throw Error('size'); files.push({ name, type: data.fileType(name) || '', data: (await fs.promises.readFile(p)).toString('base64') }); } catch { bad.push(name); }
+    }
+    return { status: 'ok', files, ...(bad.length ? { text: `Chưa đọc được: ${bad.join(', ')}. Mỗi tệp tối đa 25 MB.` } : {}) };
+  } finally { holding = false; win?.focus(); }
+}
+/** Chụp một vùng màn hình rồi mở ô Hỏi nhanh với ảnh đó. */
+async function shot() {
+  hide(); hiding(true);
+  let r; try { r = await capture.region(); } finally { hiding(false); }
+  open('chat');
+  if (r.file) give([r.file]); else if (r.status === 'failed') say('Chưa chụp được màn hình trên máy này.');
+  return { status: 'ok' };
+}
+/** Đưa tệp vào ô Hỏi nhanh; ô chưa tải xong thì giữ lại đến khi ô hỏi. */
+function give(files) { if (loaded) win.webContents.send('quick:files', files); else inbox.push(...files); }
+function say(text) { if (loaded) win.webContents.send('quick:note', text); else late = text; }
+function drop(list) {
+  const all = Array.isArray(list) ? list : [], files = all.slice(0, 10).map(data.file).filter(Boolean);
+  open('chat'); give(files);
+  if (files.length < all.length) say('Có tệp chưa hỗ trợ hoặc lớn hơn 25 MB nên được bỏ qua.');
+}
+// Thứ vừa chép ở ứng dụng khác: chỉ xem khi ô Hỏi nhanh mở, hiện để người dùng chọn, không tự gửi.
+// Trình quản lý mật khẩu đánh dấu nội dung nhạy cảm bằng các định dạng dưới đây; gặp thì bỏ qua.
+const SECRET = ['ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore'].map(f => `electron application/osclipboard;format="${f}"`);
+async function look() {
+  for (const f of SECRET) if (await clipboard.has(f).catch(() => false)) return {};
+  const text = (await clipboard.readText().catch(() => '')).trim(); if (text) return { text };
+  const item = (await clipboard.read().catch(() => [])).find(v => v.types.includes('image/png')); if (!item) return {};
+  const blob = await item.getType('image/png'), image = nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer()));
+  return image.isEmpty() ? {} : { image };
+}
+const stamp = v => (v.text ? 't' + v.text : v.image ? 'i' + JSON.stringify(v.image.getSize()) + v.image.resize({ width: 24 }).toDataURL() : '');
+let seen = '', last = ''; app.whenReady().then(look).then(v => { seen = stamp(v); }).catch(() => {});
+async function clip() {
+  const v = await look(); last = stamp(v);
+  if (!last || last === seen) return { status: 'ok' };
+  if (v.image) return { status: 'ok', files: [capture.shrink(v.image)] };
+  return v.text.length < 12 || v.text.length > 15000 ? { status: 'ok' } : { status: 'ok', text: v.text };
+}
 const OPS = {
   state: async () => ({ ...data.fromPage(await fineai.quick('state')), asking }),
-  ask: v => { const q = data.question(v); return q ? ask(q) : { status: 'failed' }; },
+  ask: v => { const q = data.question(v?.text), f = data.files(v?.files); return f.error ? { status: 'files', text: f.error } : q ? ask(q, f.files) : { status: 'failed' }; },
+  pick, capture: shot, clip, clipUsed: () => { seen = last; return { status: 'ok' }; },
+  inbox: () => { loaded = true; const text = late; late = ''; return { status: 'ok', files: inbox.splice(0), text }; },
+  recent: async () => data.fromPage(await fineai.quick('recent')),
+  openChat: async v => { const id = data.taskId(v); return asking || !id ? { status: 'busy' } : data.fromPage(await fineai.quick('openChat', id)); },
   fresh: async () => (asking ? { status: 'busy' } : data.fromPage(await fineai.quick('fresh'))),
   addTask: async v => { const t = data.newTask(v); return t ? data.fromPage(await fineai.quick('addTask', t)) : { status: 'failed' }; },
   addNote: async v => { const n = data.note(v); return n ? data.fromPage(await fineai.quick('addNote', n)) : { status: 'failed' }; },
@@ -88,4 +142,4 @@ ipcMain.handle('quick:call', async (e, op, value) => {
   if (!win || e.sender !== win.webContents || !Object.hasOwn(OPS, op)) return { status: 'failed' };
   try { return await OPS[op](value); } catch (error) { console.error('Quick', op, error.message); return { status: 'failed' }; }
 });
-module.exports = { open, hide, toggle, window: () => win, setup: v => { anchor = v.anchor; answered = v.answered; changed = v.changed; } };
+module.exports = { open, hide, toggle, shot, drop, window: () => win, setup: v => { anchor = v.anchor; answered = v.answered; changed = v.changed; hiding = v.hiding; } };

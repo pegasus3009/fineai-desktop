@@ -36,7 +36,7 @@ async function refresh() {
   const s = await call('state'), was = status;
   status = s.status === 'ready' || GATES[s.status] ? s.status : 'failed';
   const gate = GATES[status];
-  $('gate').hidden = !gate; document.querySelector('nav').hidden = !!gate; $('fresh').disabled = !!gate || asking;
+  $('gate').hidden = !gate; document.querySelector('nav').hidden = !!gate; $('fresh').disabled = $('recent').disabled = !!gate || asking; if (gate) closeChats();
   if (gate) {
     [$('gateTitle').textContent, $('gateText').textContent, $('gateBtn').textContent] = gate; $('gateBtn').hidden = !gate[2];
     $('sub').textContent = gate[0];
@@ -53,10 +53,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.quick.onOpen(t => { show(t); void refresh(); });
 
 /* ---------- trò chuyện ---------- */
-function bubble(role, text) {
+function bubble(role, text, acts) {
+  if (role === 'user') text = text.replace(/\n?"""\n?/g, '\n').trim();
   const m = el('div', 'm ' + role);
-  if (role === 'user') m.textContent = text || 'Tệp đính kèm';
+  if (role === 'user') m.textContent = (text.length > 700 ? text.slice(0, 700) + '…' : text) || 'Tệp đính kèm';
   else { m.append(window.renderMarkdown(text)); const c = el('button', 'copy', 'Chép'); c.type = 'button'; c.onclick = async () => { await navigator.clipboard.writeText(text); c.textContent = 'Đã chép'; setTimeout(() => { c.textContent = 'Chép'; }, 1500); }; m.append(c); }
+  if (acts?.length) { const d = el('div', 'did'); d.append(...acts.map(a => el('span', '', a))); m.append(d); }
   return m;
 }
 function drawLog(log) {
@@ -67,7 +69,7 @@ function drawLog(log) {
     const h = el('div', 'hints'); for (const t of ['Hôm nay tôi cần làm gì trước?', 'Nhắc tôi 9 giờ sáng mai gửi báo cáo', 'Tóm tắt tài liệu gần đây nhất của tôi']) { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { $('q').value = t; grow(); $('q').focus(); }; h.append(b); }
     e.append(h); box.append(e); return;
   }
-  for (const m of log) box.append(bubble(m.role, m.text));
+  for (const m of log) box.append(bubble(m.role, m.text, m.acts));
   box.scrollTop = box.scrollHeight;
 }
 const bottom = () => { const b = $('log'); return b.scrollHeight - b.scrollTop - b.clientHeight < 60; };
@@ -75,18 +77,84 @@ window.quick.onPartial(text => { if (!live) return; const stick = bottom(); live
 function grow() { const q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 130) + 'px'; }
 $('q').oninput = grow;
 $('q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } };
-$('ask').onsubmit = async e => {
-  e.preventDefault();
-  const text = $('q').value.trim(); if (!text || asking) return;
-  asking = true; $('send').disabled = true; $('fresh').disabled = true; $('sub').textContent = 'Đang trả lời'; note('askNote', '');
+/* ---------- tệp, ảnh chụp, nội dung vừa chép ---------- */
+let files = [], copied = '';
+const isImage = f => /\.(png|jpe?g|webp)$/i.test(f.name);
+function drawFiles() {
+  const box = $('files'); box.hidden = !files.length; box.replaceChildren();
+  for (const f of files) {
+    const c = el('div', 'chip'), x = el('button', '', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Bỏ ' + f.name); x.onclick = () => { files = files.filter(o => o !== f); drawFiles(); };
+    if (isImage(f)) { const i = new Image(); i.alt = ''; i.src = `data:${f.type};base64,${f.data}`; c.append(i); }
+    c.append(el('span', '', f.name), x); box.append(c);
+  }
+  if (files.some(f => !f.text)) box.append(el('small', '', 'Khi gửi, tệp cũng được lưu vào Tài liệu như trên web.'));
+}
+function addFiles(list, problem) {
+  const good = list.filter(f => f && /\.(pdf|docx|xlsx|pptx|od[tsp]|txt|md|csv|json|html?|png|jpe?g|webp)$/i.test(f.name)), room = good.slice(0, 10 - files.length);
+  files.push(...room); drawFiles(); show('chat');
+  note('askNote', problem || (good.length < list.length ? 'Có tệp chưa hỗ trợ nên được bỏ qua.' : room.length < good.length ? 'Mỗi lần gửi tối đa 10 tệp.' : ''), true);
+}
+const base64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(f); });
+async function take(list) {
+  const out = []; let big = '';
+  for (const f of [...list].slice(0, 10)) {
+    if (f.size > 25 * 1024 * 1024) { big = `${f.name} lớn hơn 25 MB nên được bỏ qua.`; continue; }
+    const name = f.name && f.name !== 'image.png' ? f.name : `Ảnh dán ${files.length + out.length + 1}.png`;
+    try { out.push({ name, type: f.type, data: await base64(f) }); } catch { big = `Chưa đọc được ${name}.`; }
+  }
+  addFiles(out, big);
+}
+$('q').addEventListener('paste', e => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); void take(list); } });
+document.addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer?.types.includes('Files')) document.body.classList.add('drop'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+document.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (status === 'ready' && e.dataTransfer.files.length) void take(e.dataTransfer.files); });
+$('attach').onclick = async () => { const r = await call('pick'); if (r.files) addFiles(r.files, r.text); $('q').focus(); };
+$('shot').onclick = () => void call('capture');
+window.quick.onFiles(list => addFiles(list)); window.quick.onNote(text => note('askNote', text, true));
+void call('inbox').then(r => { if (r.files?.length) addFiles(r.files); if (r.text) note('askNote', r.text, true); });
+
+// Nội dung vừa chép ở ứng dụng khác: mời dùng, không tự gửi.
+const ASKS = [['Tóm tắt', 'Tóm tắt ngắn gọn đoạn sau.'], ['Dịch', 'Dịch đoạn sau: tiếng nước ngoài sang tiếng Việt, tiếng Việt sang tiếng Anh. Chỉ trả bản dịch.'], ['Sửa câu chữ', 'Sửa lỗi chính tả và câu chữ của đoạn sau, giữ nguyên ý. Chỉ trả bản đã sửa.'], ['Soạn trả lời', 'Soạn giúp tôi một câu trả lời lịch sự cho tin nhắn sau.']];
+const quote = (ask, text) => `${ask}\n\n"""\n${text}\n"""`;
+function endClip() { copied = ''; $('clip').hidden = true; void call('clipUsed'); }
+function chipButton(label, run, cls) { const b = el('button', cls, label); b.type = 'button'; b.onclick = run; return b; }
+async function offer() {
+  if (asking) return;
+  const r = await call('clip'), box = $('clipDo'); copied = r.text || ''; $('clip').hidden = !copied && !r.files?.length; if ($('clip').hidden) return;
+  $('clipText').textContent = copied ? 'Vừa chép: ' + copied.slice(0, 240) : 'Có một ảnh vừa chép.';
+  box.replaceChildren(...(copied
+    ? [...ASKS.map(([label, ask]) => chipButton(label, () => { const t = copied; endClip(); void submit(quote(ask, t)); })), chipButton('Hỏi khác', () => { const t = copied; endClip(); files = files.filter(f => !f.text); files.push({ name: 'Đoạn vừa chép', text: t }); drawFiles(); $('q').focus(); })]
+    : [chipButton('Gửi kèm ảnh này', () => { endClip(); addFiles(r.files); $('q').focus(); })]), chipButton('Bỏ qua', endClip, 'skip'));
+}
+window.quick.onOpen(() => void offer());
+
+/* ---------- gửi ---------- */
+async function submit(text) {
+  if (!text || asking) return;
+  const sent = files, upload = sent.filter(f => !f.text); for (const f of sent) if (f.text) text = quote(text, f.text);
+  asking = true; for (const id of ['send', 'fresh', 'recent']) $(id).disabled = true;
+  $('sub').textContent = 'Đang trả lời'; note('askNote', ''); $('clip').hidden = true; show('chat');
   $('log').querySelector('.empty')?.remove();
-  const mine = bubble('user', text); live = el('div', 'm live', 'FINE đang suy nghĩ…');
-  $('log').append(mine, live); $('q').value = ''; grow(); $('log').scrollTop = $('log').scrollHeight;
-  let r; try { r = await call('ask', text); } catch { r = { status: 'failed' }; }
+  const mine = bubble('user', text + (upload.length ? '\n📎 ' + upload.map(f => f.name).join(', ') : '')); live = el('div', 'm live', upload.length ? 'Đang đọc tệp…' : 'FINE đang suy nghĩ…');
+  const typed = $('q').value; $('log').append(mine, live); $('q').value = ''; files = []; drawFiles(); grow(); $('log').scrollTop = $('log').scrollHeight;
+  let r; try { r = await call('ask', { text, files: upload.map(({ name, type, data }) => ({ name, type, data })) }); } catch { r = { status: 'failed' }; }
   asking = false; $('send').disabled = false; live.remove(); live = null; logKey = '';
-  if (r.status === 'done') { const a = bubble('assistant', r.text); $('log').append(a); a.scrollIntoView({ block: 'nearest' }); if (r.review) note('askNote', 'FINE cần bạn xem lại một bước trong cửa sổ chính.'); }
-  else { mine.remove(); if (!$('q').value) { $('q').value = text; grow(); } note('askNote', NOTES[r.status] || NOTES.failed, true); }
+  if (r.status === 'done') { const a = bubble('assistant', r.text, r.acts); $('log').append(a); a.scrollIntoView({ block: 'nearest' }); if (r.review) note('askNote', 'FINE cần bạn xem lại một bước trong cửa sổ chính.'); }
+  else { mine.remove(); if (!$('q').value) { $('q').value = typed.trim() || (sent.length ? '' : text.slice(0, 5000)); grow(); } files = [...sent, ...files]; drawFiles(); note('askNote', r.status === 'files' && r.text ? r.text : NOTES[r.status] || NOTES.failed, true); }
   await refresh();
+}
+$('ask').onsubmit = e => { e.preventDefault(); void submit($('q').value.trim() || (files.length ? (files.every(isImage) ? 'Xem ảnh này giúp tôi.' : 'Đọc, tóm tắt và nêu việc cần làm từ nội dung này.') : '')); };
+
+/* ---------- hội thoại gần đây ---------- */
+function closeChats() { $('chats').hidden = true; $('recent').setAttribute('aria-expanded', 'false'); }
+async function openChat(id) { closeChats(); $('sub').textContent = 'Đang mở hội thoại'; const r = await call('openChat', id); note('askNote', r.status === 'ok' ? '' : 'Chưa mở được hội thoại này. Thử lại.', true); logKey = ''; await refresh(); show('chat'); }
+$('recent').onclick = async () => {
+  if (!$('chats').hidden) return closeChats();
+  const box = $('chats'); box.hidden = false; $('recent').setAttribute('aria-expanded', 'true'); box.replaceChildren(el('p', '', 'Đang tải…'));
+  let r; try { r = await call('recent'); } catch { r = {}; }
+  if (!r.items) { box.replaceChildren(el('p', '', 'Chưa tải được danh sách. Thử lại sau.')); return; }
+  box.replaceChildren(...r.items.map(c => { const b = chipButton(c.title, () => void openChat(c.id)); if (c.on) b.setAttribute('aria-current', 'true'); return b; }));
+  if (!r.items.length) box.append(el('p', '', 'Chưa có hội thoại nào.'));
 };
 $('log').onclick = e => { const a = e.target.closest('a[data-url]'); if (a) { e.preventDefault(); void call('link', a.dataset.url); } };
 $('fresh').onclick = async () => { const r = await call('fresh'); note('askNote', r.status === 'ok' ? '' : NOTES.busy, true); logKey = ''; await refresh(); show('chat'); };
@@ -141,5 +209,5 @@ $('askOpen').onclick = () => void call('main');
 $('main').onclick = () => void call('main', tab);
 $('close').onclick = () => void call('hide');
 $('pin').onclick = () => { const on = $('pin').getAttribute('aria-pressed') !== 'true'; $('pin').setAttribute('aria-pressed', String(on)); void call('pin', on); };
-document.onkeydown = e => { if (e.key === 'Escape') void call('hide'); };
-void call('tab').then(r => { tab = r.text || 'chat'; void refresh(); });
+document.onkeydown = e => { if (e.key === 'Escape') { if (!$('chats').hidden) closeChats(); else void call('hide'); } };
+void call('tab').then(r => { tab = r.text || 'chat'; void refresh(); void offer(); });

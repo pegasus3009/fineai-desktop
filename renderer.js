@@ -2,6 +2,9 @@ const pet=document.querySelector('#pet');let start=null,moved=false;function tog
 
 const art=document.querySelector('#art'),look=document.querySelector('#look');let skin={id:'robot'},png='';
 function draw(){const web=skin.id==='robot'&&!!png;look.hidden=!web;art.hidden=web;art.innerHTML=web?'':RobotArt.robotSVG(skin.spec);if(web)look.src=png;}
+document.addEventListener('dragover',e=>{e.preventDefault();if(e.dataTransfer?.types.includes('Files'))pet.classList.add('happy');});document.addEventListener('dragleave',()=>pet.classList.remove('happy'));
+const readDrop=f=>new Promise(ok=>{if(f.size>25*1024*1024)return ok({name:f.name});const r=new FileReader();r.onload=()=>ok({name:f.name,data:r.result.slice(r.result.indexOf(',')+1)});r.onerror=()=>ok({name:f.name});r.readAsDataURL(f);});
+document.addEventListener('drop',async e=>{e.preventDefault();pet.classList.remove('happy');const list=[...e.dataTransfer.files].slice(0,10);if(list.length)window.fine.drop(await Promise.all(list.map(readDrop)));});
 window.fine.skin(s=>{if(!s||typeof s.id!=='string')return;skin=s;pet.dataset.skin=s.id;pet.classList.toggle('calm',!!s.calm);draw();});
 window.fine.look(v=>{if(typeof v!=='string'||!v.startsWith('data:image/png;base64,'))return;png=v;draw();});
 const badge=document.querySelector('#badge');window.fine.state(s=>{const n=Number(s?.today)||0;badge.textContent=n>99?'99+':String(n);badge.hidden=!n;badge.classList.toggle('over',!!s?.overdue);pet.classList.toggle('alert',!!s?.alert);pet.setAttribute('aria-label','Hỏi nhanh FineAI. '+String(s?.label||''));});
