@@ -2,3 +2,4 @@ const pet=document.querySelector('#pet');let start=null,moved=false;function tog
 
 window.fine.skin(id=>{if(['robot','secretary','immortal','pegasus'].includes(id))pet.dataset.skin=id;});
 const badge=document.querySelector('#badge');window.fine.state(s=>{const n=Number(s?.today)||0;badge.textContent=n>99?'99+':String(n);badge.hidden=!n;badge.classList.toggle('over',!!s?.overdue);pet.classList.toggle('alert',!!s?.alert);pet.setAttribute('aria-label','Mở FineAI. '+String(s?.label||''));});
+const look=document.querySelector('#look');window.fine.look(png=>{if(typeof png!=='string'||!png.startsWith('data:image/png;base64,'))return;look.src=png;pet.classList.add('synced');});

@@ -1,7 +1,8 @@
 'use strict';
 // Cửa sổ chính: mở đúng ứng dụng FineAI đang chạy trên web. Tài khoản, hội thoại, tài liệu, trí nhớ
 // và nhắc việc đều nằm trên FineAI; máy chỉ giữ phiên đăng nhập trong hồ sơ riêng của ứng dụng.
-const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, session, shell } = require('electron');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const policy = require('./policy.cjs');
@@ -70,6 +71,11 @@ function create(appSessionInstance) {
     openExternal(url); return { action: 'deny' };
   });
   wc.on('did-create-window', guardPopup);
+  // Chuột phải trong ô nhập: gõ giọng nói của Windows và cắt, chép, dán.
+  wc.on('context-menu', (_e, p) => {
+    if (!p.isEditable) return;
+    Menu.buildFromTemplate([...(process.platform === 'win32' ? [{ label: 'Nhập bằng giọng nói (Windows)', click: () => void dictate() }, { type: 'separator' }] : []), { label: 'Cắt', role: 'cut' }, { label: 'Chép', role: 'copy' }, { label: 'Dán', role: 'paste' }, { label: 'Chọn tất cả', role: 'selectAll' }]).popup({ window: win });
+  });
   wc.on('did-navigate', (_e, url) => { if (policy.isApp(url)) { lastUrl = url; offline = false; } });
   wc.on('did-fail-load', (_e, code, _text, url, main) => {
     if (!main || code === -3 || !policy.isApp(url)) return; // -3: lượt tải bị thay bằng lượt khác
@@ -173,9 +179,23 @@ async function signIn(provider = '', original = '') {
 const trusted = e => !!win && e.sender === win.webContents && e.senderFrame === e.sender.mainFrame && policy.isApp(e.senderFrame.url);
 ipcMain.handle('fine:take-login', e => { if (!trusted(e)) return null; const value = ticket; ticket = null; return value; });
 ipcMain.handle('fine:sign-in', e => { if (trusted(e)) void signIn(); });
+// Gõ giọng nói của Windows: bấm hộ Win+H cho ô đang nhập. Windows tự nghe và gõ chữ; FineAI không nhận âm thanh.
+const WIN_H = "$k=Add-Type -Namespace Fine -Name Keys -PassThru -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);';$z=[UIntPtr]::Zero;$k::keybd_event(0x5B,0,0,$z);$k::keybd_event(0x48,0,0,$z);$k::keybd_event(0x48,0,2,$z);$k::keybd_event(0x5B,0,2,$z)";
+let dictating = null;
+function dictate() {
+  if (process.platform !== 'win32' || !win || !win.isFocused()) return Promise.resolve(false);
+  return dictating ??= new Promise(resolve => {
+    const done = ok => { dictating = null; resolve(ok); };
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(WIN_H, 'utf16le').toString('base64')], { windowsHide: true });
+    child.on('error', () => done(false));
+    child.on('exit', code => done(code === 0));
+  });
+}
+ipcMain.on('fine:dictate', e => { if (trusted(e)) void dictate(); });
 let robot = () => {};
+ipcMain.on('fine:look', (e, v) => { const png = trusted(e) ? policy.look(v) : null; if (png) robot('look', png); });
 ipcMain.on('fine:robot', (e, v) => { if (trusted(e)) robot('state', policy.robotState(v)); });
 ipcMain.on('fine:remind', (e, v) => { const note = trusted(e) ? policy.reminder(v) : null; if (note) robot('remind', note); });
 ipcMain.on('fine:retry', e => { if (offline && offlineView && e.sender === offlineView.webContents) void load(lastUrl); });
 
-module.exports = { show, background, toggle, signIn, saveBounds, window: () => win, focused: () => !!win && win.isVisible() && win.isFocused(), onRobot: fn => { robot = fn; } };
+module.exports = { show, background, toggle, signIn, saveBounds, window: () => win, focused: () => !!win && win.isVisible() && win.isFocused(), dictate, onRobot: fn => { robot = fn; } };

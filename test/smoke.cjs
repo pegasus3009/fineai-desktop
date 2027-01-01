@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
     await until('ứng dụng FineAI tải xong', () => js(`location.pathname==='/fine-app/index.html' && !!document.getElementById('authBtn')`));
     assert.deepEqual(await js(`({d:typeof window.fineDesktop,req:typeof require,proc:typeof process})`), { d: 'object', req: 'undefined', proc: 'undefined' });
     assert.equal(await js(`window.fineDesktop.takeLogin()`), null);
-    assert.deepEqual(await js(`[typeof window.fineDesktop.robot, typeof window.fineDesktop.remind]`), ['function', 'function']);
+    assert.deepEqual(await js(`['robot', 'remind', 'look', 'dictate'].map(k => typeof window.fineDesktop[k])`), ['function', 'function', 'function', 'function']);
     assert.equal(win.contentView.children.length <= 1, true);
     console.log('OK app', await js(`fetch('/api/public/version').then(r=>r.json()).then(r=>r.version)`));
     await wait(4000); await shot(wc, 'fineai.png');
@@ -38,18 +38,27 @@ app.whenReady().then(async () => {
     await shot(pet.webContents, 'nhan-vat-bao-viec.png');
     await pet.webContents.executeJavaScript('window.fine.open()'); await until('bấm nhân vật mở việc', () => win.isVisible());
     await until('hết báo', () => pet.webContents.executeJavaScript(`!document.querySelector('#pet').classList.contains('alert')`));
+    // Hình robot từ trang: nhân vật Fine Robot đổi sang ảnh đó; thứ không phải PNG bị bỏ.
+    await js(`window.fineDesktop.look('data:text/html;base64,AAAA')`);
+    await js(`(() => { const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#46f5c0'; x.beginPath(); x.arc(150, 150, 110, 0, 7); x.fill(); window.fineDesktop.look(c.toDataURL('image/png')); })()`);
+    await until('nhân vật theo hình từ trang', () => pet.webContents.executeJavaScript(`(() => { const i = document.querySelector('#look'); return document.querySelector('#pet').classList.contains('synced') && i.src.startsWith('data:image/png') && i.naturalWidth === 300 && getComputedStyle(i).display === 'block'; })()`));
+    await shot(pet.webContents, 'nhan-vat-theo-web.png');
     // Cửa sổ kết nối: tên đã biết thì mở trong ứng dụng, tên lạ thì không.
+    // Trang FineAI tự thay window.open của khung ngoài, còn Kho plugin và Social Studio chạy trong khung con, nên thử từ khung con.
+    await js(`window.__f = document.createElement('iframe'); document.body.append(window.__f); true`);
     const before = BrowserWindow.getAllWindows().length;
-    assert.equal(await wc.executeJavaScript(`window.__p = window.open('', 'fine-plugin-oauth', 'width=600,height=720'); !!window.__p`, true), true);
+    assert.equal(await wc.executeJavaScript(`window.__p = window.__f.contentWindow.open('', 'fine-plugin-oauth', 'width=600,height=720'); !!window.__p`, true), true);
     await until('cửa sổ kết nối', () => BrowserWindow.getAllWindows().length === before + 1);
     await js(`window.__p.close()`); await until('đóng cửa sổ kết nối', () => BrowserWindow.getAllWindows().length === before);
-    assert.equal(await wc.executeJavaScript(`window.open('', 'la', 'width=300,height=300')`, true), null);
+    assert.equal(await wc.executeJavaScript(`window.__f.contentWindow.open('', 'la', 'width=300,height=300')`, true), null);
     await wait(500); assert.equal(BrowserWindow.getAllWindows().length, before);
     win.close(); assert.equal(win.isVisible(), false); assert.equal(win.isDestroyed(), false);
     await pet.webContents.executeJavaScript('window.fine.open()'); await until('nhân vật mở lại FineAI', () => win.isVisible());
     await js(`location.href='https://fineai.vn/auth'`);
     await until('trang đăng nhập', () => js(`document.body.innerText.includes('Tiếp tục với Google')`));
     await wait(1500); await shot(wc, 'dang-nhap.png');
+    // Gõ giọng nói: lệnh bấm Win+H chạy được trên Windows (không kiểm được Windows có nghe hay không).
+    if (process.platform === 'win32') { win.show(); win.focus(); await until('cửa sổ được chọn', () => win.isFocused(), 5000).catch(() => {}); if (win.isFocused()) assert.equal(await fineai.dictate(), true); else console.log('BỎ QUA gõ giọng nói: cửa sổ không được chọn'); }
     finish('OK pet, đăng nhập');
   } catch (e) { console.error('FAIL', e); app.exit(1); }
 });

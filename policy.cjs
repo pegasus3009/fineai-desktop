@@ -45,7 +45,9 @@ function reminder(v) {
   const title = typeof v?.title === 'string' ? v.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
   return title ? { title } : null;
 }
+/** Hình robot trang gửi cho nhân vật: chỉ nhận PNG dạng data URL, tối đa khoảng 450 KB. */
+function look(v) { return typeof v === 'string' && v.length <= 600_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : null; }
 const PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
 function permission(name, url) { return PERMISSIONS.has(name) && isApp(url); }
 
-module.exports = { ORIGIN, HOME, LOGIN_PAGE, TASKS, PLUGINS, isApp, navigation, external, permission, popup, popupNavigation, robotState, reminder };
+module.exports = { ORIGIN, HOME, LOGIN_PAGE, TASKS, PLUGINS, isApp, navigation, external, permission, popup, popupNavigation, robotState, reminder, look };

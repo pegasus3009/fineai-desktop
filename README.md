@@ -1,6 +1,6 @@
 # FineAI Desktop
 
-Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là lối mở nhanh, hiện số việc hôm nay và báo khi một việc đến giờ.
+Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là lối mở nhanh, hiện đúng Robot đang dùng trên web, số việc hôm nay và báo khi một việc đến giờ.
 
 | Nền tảng | Cách chạy | Dữ liệu |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 - Nhắc việc bằng thông báo Windows chỉ có khi ứng dụng đang chạy (kể cả chạy ẩn ở khay hệ thống) và đã đăng nhập; tắt ứng dụng thì nhắc việc tới qua Telegram, email hoặc điện thoại. Chưa theo giờ yên lặng đặt trên web.
 - Kết nối plugin Google (Lịch, Docs): Google chặn cửa sổ nhúng, nên ứng dụng mời mở Kho plugin bằng trình duyệt; kết nối theo tài khoản nên Desktop dùng được luôn. TikTok kết nối ngay trong cửa sổ ứng dụng.
 - Chụp màn hình đính kèm chụp cả màn hình đang chứa cửa sổ FineAI, chưa chọn được từng cửa sổ.
-- Nhân vật chưa đổi hình theo Robot, Phụ kiện và cấp độ trên web.
+- Nhân vật "Fine Robot" lấy hình Robot đang dùng trên web (kiểu, cấp độ, mô tả, Avatar Chibi) sau khi đăng nhập; là ảnh tĩnh, chưa có cử động 3D. Ba nhân vật còn lại giữ hình riêng.
+- Nhập giọng nói: nút micro và chuột phải trong ô nhập bật gõ giọng nói của Windows (Win+H). Cần mạng, micro và ngôn ngữ nhập mà Windows hỗ trợ; FineAI không nhận âm thanh.
 - Bản cài chưa ký số, Windows SmartScreen sẽ cảnh báo.
 - Ai đã bật "Khởi động cùng Windows" ở bản 0.2 thì tắt trong bản cũ trước khi nâng cấp, rồi bật lại ở bản mới.
 

@@ -32,6 +32,11 @@ test('cửa sổ kết nối chỉ mở cho plugin và TikTok, Google chuyển s
   for (const u of ['http://www.tiktok.com/', 'file:///c:/x', 'javascript:alert(1)', 'https://user@tiktok.com/', 'https://notgoogle.com.evil.test/x#google.com', '']) assert.notEqual(p.popupNavigation(u), 'google');
   for (const u of ['http://www.tiktok.com/', 'file:///c:/x', 'javascript:alert(1)', 'https://user@tiktok.com/', '']) assert.equal(p.popupNavigation(u), 'deny');
 });
+test('hình robot chỉ nhận PNG gọn', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.equal(p.look(png), png);
+  for (const v of [null, 7, '', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,AA"><script>', 'https://evil.test/a.png', 'data:image/png;base64,' + 'A'.repeat(600_000)]) assert.equal(p.look(v), null);
+});
 test('trang chỉ đưa được số đếm và tên việc gọn cho nhân vật', () => {
   assert.deepEqual(p.robotState({ today: 3, overdue: 1, extra: 'x' }), { today: 3, overdue: 1 });
   assert.deepEqual(p.robotState({ today: -2, overdue: 1e9 }), { today: 0, overdue: 999 });

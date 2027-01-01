@@ -3,3 +3,5 @@
 .skin{display:none}.skin.default{display:inline}#pet[data-skin] .skin{display:none}#pet[data-skin="robot"] .skin.default,#pet[data-skin="secretary"] .skin.secretary,#pet[data-skin="immortal"] .skin.immortal,#pet[data-skin="pegasus"] .skin.pegasus{display:inline}
 
 #badge{position:absolute;top:6%;right:12%;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2f7cf6;color:#fff;font:700 12px/22px system-ui;text-align:center;pointer-events:none}#badge.over{background:#e5484d}#badge[hidden]{display:none}.alert .robot{animation:bob .3s infinite}
+
+#look{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:bob 1.3s ease-in-out infinite}#pet[data-skin="robot"].synced #look{display:block}#pet[data-skin="robot"].synced svg{visibility:hidden}.rest #look{animation-duration:4s}.happy #look,.alert #look{animation-duration:.3s}
