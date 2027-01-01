@@ -24,11 +24,27 @@ app.whenReady().then(async () => {
     await until('ứng dụng FineAI tải xong', () => js(`location.pathname==='/fine-app/index.html' && !!document.getElementById('authBtn')`));
     assert.deepEqual(await js(`({d:typeof window.fineDesktop,req:typeof require,proc:typeof process})`), { d: 'object', req: 'undefined', proc: 'undefined' });
     assert.equal(await js(`window.fineDesktop.takeLogin()`), null);
+    assert.deepEqual(await js(`[typeof window.fineDesktop.robot, typeof window.fineDesktop.remind]`), ['function', 'function']);
     assert.equal(win.contentView.children.length <= 1, true);
     console.log('OK app', await js(`fetch('/api/public/version').then(r=>r.json()).then(r=>r.version)`));
     await wait(4000); await shot(wc, 'fineai.png');
     const pet = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/index.html') && w !== win);
     assert.ok(pet?.isVisible()); await shot(pet.webContents, 'nhan-vat.png');
+    // Trang báo số việc: nhân vật hiện huy hiệu. Báo việc đến giờ: nhân vật nhún, bấm vào thì mở cửa sổ FineAI.
+    await js(`window.fineDesktop.robot({ today: 3, overdue: 1 })`);
+    await until('huy hiệu số việc', () => pet.webContents.executeJavaScript(`document.querySelector('#badge').textContent==='3' && !document.querySelector('#badge').hidden && document.querySelector('#badge').classList.contains('over')`));
+    win.hide(); await js(`window.fineDesktop.remind({ title: 'Việc thử của bản kiểm tra' })`);
+    await until('nhân vật báo việc', () => pet.webContents.executeJavaScript(`document.querySelector('#pet').classList.contains('alert')`));
+    await shot(pet.webContents, 'nhan-vat-bao-viec.png');
+    await pet.webContents.executeJavaScript('window.fine.open()'); await until('bấm nhân vật mở việc', () => win.isVisible());
+    await until('hết báo', () => pet.webContents.executeJavaScript(`!document.querySelector('#pet').classList.contains('alert')`));
+    // Cửa sổ kết nối: tên đã biết thì mở trong ứng dụng, tên lạ thì không.
+    const before = BrowserWindow.getAllWindows().length;
+    assert.equal(await wc.executeJavaScript(`window.__p = window.open('', 'fine-plugin-oauth', 'width=600,height=720'); !!window.__p`, true), true);
+    await until('cửa sổ kết nối', () => BrowserWindow.getAllWindows().length === before + 1);
+    await js(`window.__p.close()`); await until('đóng cửa sổ kết nối', () => BrowserWindow.getAllWindows().length === before);
+    assert.equal(await wc.executeJavaScript(`window.open('', 'la', 'width=300,height=300')`, true), null);
+    await wait(500); assert.equal(BrowserWindow.getAllWindows().length, before);
     win.close(); assert.equal(win.isVisible(), false); assert.equal(win.isDestroyed(), false);
     await pet.webContents.executeJavaScript('window.fine.open()'); await until('nhân vật mở lại FineAI', () => win.isVisible());
     await js(`location.href='https://fineai.vn/auth'`);

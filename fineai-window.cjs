@@ -1,7 +1,7 @@
 'use strict';
 // Cửa sổ chính: mở đúng ứng dụng FineAI đang chạy trên web. Tài khoản, hội thoại, tài liệu, trí nhớ
 // và nhắc việc đều nằm trên FineAI; máy chỉ giữ phiên đăng nhập trong hồ sơ riêng của ứng dụng.
-const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const policy = require('./policy.cjs');
@@ -30,7 +30,18 @@ function appSession() {
   const s = session.fromPartition('persist:fineai');
   s.setPermissionRequestHandler((_wc, name, done, details) => done(policy.permission(name, details.requestingUrl)));
   s.setPermissionCheckHandler((_wc, name, origin) => policy.permission(name, origin));
+  s.setDisplayMediaRequestHandler((request, done) => { void pickScreen(request).then(done, () => done(null)); });
   return s;
+}
+// Chụp màn hình đính kèm: hỏi từng lượt, rồi giao màn hình đang chứa cửa sổ FineAI.
+async function pickScreen(request) {
+  if (!win || request.frame !== win.webContents.mainFrame || !policy.isApp(request.securityOrigin) || !request.videoRequested) return null;
+  const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'FineAI', message: 'Chụp màn hình để đính kèm?', detail: 'FineAI chụp màn hình đang chứa cửa sổ này.', buttons: ['Chụp màn hình', 'Hủy'], defaultId: 0, cancelId: 1, noLink: true });
+  if (response !== 0 || !win) return null;
+  const id = String(screen.getDisplayMatching(win.getBounds()).id);
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+  const source = sources.find(s => s.display_id === id) || sources[0];
+  return source ? { video: source } : null;
 }
 const openExternal = url => { if (policy.external(url)) void shell.openExternal(url); };
 const note = (message, detail) => dialog.showMessageBox(win, { type: 'info', title: 'FineAI', message, detail, buttons: ['Đã hiểu'], noLink: true });
@@ -54,17 +65,43 @@ function create(appSessionInstance) {
   };
   wc.on('will-navigate', guard);
   wc.on('will-redirect', guard);
-  wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  wc.setWindowOpenHandler(({ url, frameName }) => {
+    if (policy.popup(frameName, url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 600, height: 720, parent: win, show: true, title: 'FineAI - Kết nối', backgroundColor: '#ffffff', autoHideMenuBar: true } };
+    openExternal(url); return { action: 'deny' };
+  });
+  wc.on('did-create-window', guardPopup);
   wc.on('did-navigate', (_e, url) => { if (policy.isApp(url)) { lastUrl = url; offline = false; } });
   wc.on('did-fail-load', (_e, code, _text, url, main) => {
     if (!main || code === -3 || !policy.isApp(url)) return; // -3: lượt tải bị thay bằng lượt khác
     lastUrl = url; offline = true;
     showOffline();
+    // Đang chạy ẩn (khởi động cùng Windows, mạng chưa kịp có): tự thử lại để nhân vật vẫn nhận nhắc việc.
+    if (!win.isVisible()) setTimeout(() => { if (offline && win && !win.isVisible()) void load(lastUrl); }, 60_000);
   });
   wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && !quitting) load(lastUrl); });
   win.on('close', e => { saveBounds(); if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
   return win;
+}
+
+// Cửa sổ kết nối chỉ đi trang https; gặp Google thì đóng và mời kết nối bằng trình duyệt.
+// Cầu nối fineDesktop trong cửa sổ này không có tác dụng: mọi lệnh đều kiểm tra người gửi là cửa sổ chính.
+function guardPopup(child) {
+  const guard = e => {
+    if (e.isMainFrame === false) return;
+    const rule = policy.popupNavigation(e.url);
+    if (rule === 'allow') return;
+    e.preventDefault();
+    child.close();
+    if (rule === 'google') void googleInBrowser();
+  };
+  child.webContents.on('will-navigate', guard);
+  child.webContents.on('will-redirect', guard);
+  child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+async function googleInBrowser() {
+  const { response } = await dialog.showMessageBox(win, { type: 'info', title: 'FineAI', message: 'Kết nối Google cần mở bằng trình duyệt', detail: 'Google không cho đăng nhập trong cửa sổ ứng dụng. Mở Kho plugin trên trình duyệt, đăng nhập đúng tài khoản FineAI này rồi bấm Kết nối ở đó. Kết nối lưu theo tài khoản, nên ứng dụng dùng được sau khi bạn mở lại Kho plugin.', buttons: ['Mở trình duyệt', 'Để sau'], defaultId: 0, cancelId: 1, noLink: true });
+  if (response === 0) openExternal(policy.PLUGINS);
 }
 
 // Trang mất mạng chạy trong khung riêng, không dùng chung cầu nối của fineai.vn.
@@ -91,10 +128,16 @@ async function load(url) {
 }
 
 let ses = null;
-function show(url) {
+function start() {
   ses ??= appSession();
-  const fresh = !win;
-  if (fresh) create(ses);
+  if (win) return false;
+  create(ses);
+  return true;
+}
+/** Tải FineAI mà không hiện cửa sổ, để nhân vật có số việc và nhắc việc. */
+function background() { if (start()) void load(lastUrl); }
+function show(url) {
+  const fresh = start();
   if (url || fresh) void load(url || lastUrl);
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
@@ -130,6 +173,9 @@ async function signIn(provider = '', original = '') {
 const trusted = e => !!win && e.sender === win.webContents && e.senderFrame === e.sender.mainFrame && policy.isApp(e.senderFrame.url);
 ipcMain.handle('fine:take-login', e => { if (!trusted(e)) return null; const value = ticket; ticket = null; return value; });
 ipcMain.handle('fine:sign-in', e => { if (trusted(e)) void signIn(); });
+let robot = () => {};
+ipcMain.on('fine:robot', (e, v) => { if (trusted(e)) robot('state', policy.robotState(v)); });
+ipcMain.on('fine:remind', (e, v) => { const note = trusted(e) ? policy.reminder(v) : null; if (note) robot('remind', note); });
 ipcMain.on('fine:retry', e => { if (offline && offlineView && e.sender === offlineView.webContents) void load(lastUrl); });
 
-module.exports = { show, toggle, signIn, saveBounds, window: () => win };
+module.exports = { show, background, toggle, signIn, saveBounds, window: () => win, focused: () => !!win && win.isVisible() && win.isFocused(), onRobot: fn => { robot = fn; } };

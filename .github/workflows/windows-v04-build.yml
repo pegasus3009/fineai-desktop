@@ -1,7 +1,7 @@
 name: FineAI Desktop V0.4 Windows x64
 on:
   push:
-    branches: ['feature/v0.4-unified']
+    branches: ['feature/v0.4-unified', 'feature/v0.5-robot-link']
 permissions:
   contents: read
 concurrency:
