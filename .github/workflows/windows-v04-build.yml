@@ -1,7 +1,7 @@
 name: FineAI Desktop Windows x64
 on:
   push:
-    branches: ['feature/v0.4-unified', 'feature/v0.5-robot-link', 'feature/v0.7-quick-chat', 'feature/v0.8-robots', 'feature/v0.9-desktop-agent', 'feature/v0.10-folders']
+    branches: ['feature/v0.4-unified', 'feature/v0.5-robot-link', 'feature/v0.7-quick-chat', 'feature/v0.8-robots', 'feature/v0.9-desktop-agent', 'feature/v0.10-folders', 'release/v*']
 permissions:
   contents: read
 concurrency:
@@ -86,3 +86,32 @@ jobs:
           name: fineai-desktop-x64-${{ github.sha }}
           path: build-validation/
           retention-days: 14
+  # Only release/v* branches publish; an existing version is never replaced.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/heads/release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fineai-desktop-x64-${{ github.sha }}
+          path: out
+      - name: Publish the tested installer under a fixed file name
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${TAG#release/}"
+          cd out
+          tr -d '\r' < SHA256SUMS.txt | sha256sum --check
+          test -f "FineAI-Desktop-Setup-${tag#v}-x64.exe"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$tag already exists" >&2; exit 1; fi
+          mv "FineAI-Desktop-Setup-${tag#v}-x64.exe" FineAI-Desktop-Setup-x64.exe
+          sha256sum FineAI-Desktop-Setup-x64.exe > SHA256SUMS.txt
+          printf 'FineAI Desktop %s cho Windows 10/11 64-bit. Bản cài chưa có chữ ký số nên Windows có thể cảnh báo.\n\nSau khi đăng nhập, kết nối khóa AI của bạn để FINE trả lời.\n' "$tag" > notes.md
+          gh release create "$tag" FineAI-Desktop-Setup-x64.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FineAI Desktop $tag" --latest --notes-file notes.md
