@@ -24,7 +24,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 - Nhắc việc bằng thông báo Windows chỉ có khi ứng dụng đang chạy (kể cả chạy ẩn ở khay hệ thống) và đã đăng nhập; tắt ứng dụng thì nhắc việc tới qua Telegram, email hoặc điện thoại. Chưa theo giờ yên lặng đặt trên web.
 - Kết nối plugin Google (Lịch, Docs): Google chặn cửa sổ nhúng, nên ứng dụng mời mở Kho plugin bằng trình duyệt; kết nối theo tài khoản nên Desktop dùng được luôn. TikTok kết nối ngay trong cửa sổ ứng dụng.
 - Chụp màn hình đính kèm chụp cả màn hình đang chứa cửa sổ FineAI, chưa chọn được từng cửa sổ.
-- Nhân vật "Fine Robot" lấy hình Robot đang dùng trên web (kiểu, cấp độ, mô tả, Avatar Chibi) sau khi đăng nhập; là ảnh tĩnh, chưa có cử động 3D. Ba nhân vật còn lại giữ hình riêng.
+- Nhân vật "Fine Robot" lấy hình Robot đang dùng trên web (kiểu, cấp độ, mô tả, Avatar Chibi) sau khi đăng nhập; là ảnh tĩnh, chưa có cử động 3D. Ngoài ra có 12 mẫu robot vẽ sẵn có cử động, và ô mô tả tiếng Việt để tạo robot riêng (tối đa 24). Mô tả được hiểu ngay trên máy theo danh sách từ khóa, không gọi AI và không tốn Token; robot tự tạo lưu trên máy này, chưa đồng bộ sang máy khác.
 - Nhập giọng nói: nút micro và chuột phải trong ô nhập bật gõ giọng nói của Windows (Win+H). Cần mạng, micro và ngôn ngữ nhập mà Windows hỗ trợ; FineAI không nhận âm thanh.
 - Bản cài chưa ký số, Windows SmartScreen sẽ cảnh báo.
 - Ai đã bật "Khởi động cùng Windows" ở bản 0.2 thì tắt trong bản cũ trước khi nâng cấp, rồi bật lại ở bản mới.
@@ -32,6 +32,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 ## Cấu trúc
 
 - `main.js`: nhân vật, khay hệ thống, cài đặt.
+- `robot-art.js`, `robot-art.css`: bộ vẽ robot, các mẫu, phần hiểu mô tả, cử động. `robots.*`: màn hình chọn và tạo robot.
 - `fineai-window.cjs`: cửa sổ FineAI, đăng nhập, mất mạng, cửa sổ kết nối, chụp màn hình.
 - `app-preload.js`: cầu nối `fineDesktop`; trang chỉ gửi số việc hôm nay, số quá hạn và tên việc đến giờ (`public/fine-app/desktop-link.mjs` ở repo `fine-ai`).
 - `quick-window.cjs`, `quick.*`, `markdown.js`: ô Hỏi nhanh. `page-quick.js` chạy trong trang FINE, gõ vào đúng ô chat và lưu qua đúng kho của trang (`fineDocumentHost`, `fineChatHost`, `#cin`, `#csend`, `#newChat`, `[data-toggle]`), nên Token, hội thoại và dữ liệu giống hệt web; `quick-data.cjs` kiểm tra dữ liệu hai chiều. Đổi các tên trên ở repo `fine-ai` thì chạy lại `npm run test:quick`.
@@ -41,6 +42,6 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 ## Phát triển
 
-Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` hoặc `feature/v0.7-quick-chat`.
+Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat` hoặc `feature/v0.8-robots`.
 
 Các nhánh `feature/v0.3-*` là thử nghiệm máy chủ Staging riêng, đã được thay bằng cách trên.

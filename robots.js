@@ -18,7 +18,7 @@ function card(r) {
 }
 function stage() {
   picture($('stage'), now);
-  $('note').textContent = draft ? 'Chưa lưu' : now.note || '';
+  $('note').textContent = draft ? 'Chưa lưu' : now.id === 'robot' && !view.look ? 'Đăng nhập FineAI để hiện đúng hình robot của bạn.' : now.note || '';
   const using = !draft && view.skin === now.id;
   $('use').textContent = draft ? 'Lưu và dùng robot này' : using ? 'Đang dùng' : 'Dùng robot này'; $('use').disabled = using;
   $('remove').hidden = draft || !isMine(now);
