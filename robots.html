@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:"><title>FineAI - Robot của bạn</title><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="robot-art.css"><link rel="stylesheet" href="robots.css"></head><body>
+<aside><div id="stage" class="live"></div><input id="name" maxlength="40" aria-label="Tên robot" spellcheck="false" autocomplete="off"><p id="note"></p>
+<button class="primary" id="use"></button><button class="ghost" id="remove" hidden>Xóa robot này</button><p id="status" role="status"></p></aside>
+<main>
+<section><h1>Tả robot bạn muốn</h1>
+<form id="make"><textarea id="text" rows="2" maxlength="400" placeholder="Ví dụ: mèo trắng đeo kính, áo hoodie đen, cầm ly cà phê" aria-label="Mô tả robot"></textarea><button class="primary" type="submit">Tạo robot</button></form>
+<p id="got" role="status" hidden></p>
+<div class="row"><button class="ghost" id="tweak" aria-expanded="false" aria-controls="parts">Chỉnh từng bộ phận</button><button class="ghost" id="random">Ngẫu nhiên</button></div>
+<div id="parts" hidden></div></section>
+<section id="mineBox" hidden><h2>Robot của tôi</h2><div class="grid" id="mine"></div></section>
+<section><h2>Mẫu có sẵn</h2><div class="grid" id="presets"></div></section>
+<section class="web"><p>Muốn một bức tranh AI riêng? Vào phần Robot trên FineAI để tạo ảnh, rồi chọn “Robot trên web” ở đây. Ảnh AI dùng lượt ảnh miễn phí trước, sau đó trừ Token.</p><button class="ghost" id="web">Mở FineAI</button></section>
+</main><script src="robot-art.js"></script><script src="robots.js"></script></body></html>

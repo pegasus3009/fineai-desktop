@@ -1,0 +1,2 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('robots', { read: () => ipcRenderer.invoke('robots-read'), use: id => ipcRenderer.invoke('robots-use', id), save: v => ipcRenderer.invoke('robots-save', v), remove: id => ipcRenderer.invoke('robots-remove', id), web: () => ipcRenderer.invoke('robots-web'), changed: f => ipcRenderer.on('robots-changed', () => f()) });

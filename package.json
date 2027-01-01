@@ -1,6 +1,6 @@
 {
   "name": "fineai-desktop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -53,6 +53,13 @@
       "shell.css",
       "shell.js",
       "shell-preload.js",
+      "robot-art.js",
+      "robot-art.css",
+      "robots.cjs",
+      "robots-preload.js",
+      "robots.html",
+      "robots.css",
+      "robots.js",
       "assets/**"
     ],
     "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",

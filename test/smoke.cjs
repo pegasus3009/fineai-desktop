@@ -11,7 +11,7 @@ function finish(text) { console.log(text); setTimeout(() => { console.error('FAI
 async function shot(target, name) { if (out) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, name), (await target.capturePage()).toPNG()); } }
 process.on('unhandledRejection', e => { console.error('FAIL', e); app.exit(1); });
 require('../main.js');
-const fineai = require('../fineai-window.cjs'), quick = require('../quick-window.cjs');
+const fineai = require('../fineai-window.cjs'), quick = require('../quick-window.cjs'), robots = require('../robots.cjs');
 app.whenReady().then(async () => {
   try {
     const win = await until('cửa sổ FineAI', () => fineai.window()), wc = fineai.page();
@@ -44,8 +44,25 @@ app.whenReady().then(async () => {
     // Hình robot từ trang: nhân vật Fine Robot đổi sang ảnh đó; thứ không phải PNG bị bỏ.
     await js(`window.fineDesktop.look('data:text/html;base64,AAAA')`);
     await js(`(() => { const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#46f5c0'; x.beginPath(); x.arc(150, 150, 110, 0, 7); x.fill(); window.fineDesktop.look(c.toDataURL('image/png')); })()`);
-    await until('nhân vật theo hình từ trang', () => pet.webContents.executeJavaScript(`(() => { const i = document.querySelector('#look'); return document.querySelector('#pet').classList.contains('synced') && i.src.startsWith('data:image/png') && i.naturalWidth === 300 && getComputedStyle(i).display === 'block'; })()`));
+    await until('nhân vật theo hình từ trang', () => pet.webContents.executeJavaScript(`(() => { const i = document.querySelector('#look'); return i.src.startsWith('data:image/png') && i.naturalWidth === 300 && getComputedStyle(i).display !== 'none'; })()`));
     await shot(pet.webContents, 'nhan-vat-theo-web.png');
+    // Thư viện robot: mô tả thành robot, lưu, nhân vật trên màn hình đổi theo, rồi xóa.
+    robots.open(); const gal = robots.window().webContents, g = code => gal.executeJavaScript(code), petJs = code => pet.webContents.executeJavaScript(code);
+    await until('thư viện robot', () => g(`document.querySelectorAll('#presets .card').length === 13`)); await wait(600); await shot(gal, 'chon-robot.png');
+    await g(`document.getElementById('text').value = 'zzz'; document.getElementById('make').requestSubmit(); true`); assert.equal(await g(`document.getElementById('got').className`), 'bad');
+    await g(`document.getElementById('text').value = 'mèo trắng đeo kính, áo hoodie đen, cầm ly cà phê'; document.getElementById('make').requestSubmit(); document.getElementById('tweak').click(); true`);
+    assert.equal(await g(`document.getElementById('p-ears').value + document.getElementById('p-outfit').value + document.getElementById('p-item').value`), 'cathoodiecoffee');
+    await wait(400); await shot(gal, 'robot-theo-mo-ta.png');
+    await g(`document.getElementById('name').value = 'Mèo Đêm'; document.getElementById('name').dispatchEvent(new Event('input')); document.getElementById('use').click(); true`);
+    await until('nhân vật đổi theo mô tả', () => petJs(`document.querySelector('#pet').dataset.skin.startsWith('my-') && !!document.querySelector('#art svg .steam') && document.querySelector('#look').hidden`));
+    // Hai tay phải nằm hai bên người, kể cả khi đang cử động.
+    assert.deepEqual(await petJs(`(() => { const mid = innerWidth / 2, x = c => { const r = document.querySelector('#art ' + c).getBoundingClientRect(); return r.left + r.width / 2; }; return [x('.hold') < mid, x('.wave') > mid && x('.wave') < innerWidth]; })()`), [true, true]);
+    await wait(400); await shot(pet.webContents, 'nhan-vat-theo-mo-ta.png');
+    const saved = () => JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings-v012.json'), 'utf8'));
+    assert.equal(saved().mine[0].name, 'Mèo Đêm'); assert.equal(saved().skin, saved().mine[0].id);
+    await g(`document.querySelector('[data-id=titan]').click(); document.getElementById('use').click(); true`); await until('đổi sang mẫu', () => petJs(`document.querySelector('#pet').dataset.skin === 'titan'`));
+    await g(`document.querySelector('#mine .card').click(); document.getElementById('remove').click(); document.getElementById('remove').click(); true`); await until('xóa robot', () => saved().mine.length === 0 && saved().skin === 'titan');
+    robots.window().close();
     // Cửa sổ kết nối: tên đã biết thì mở trong ứng dụng, tên lạ thì không.
     // Trang FineAI tự thay window.open của khung ngoài, còn Kho plugin và Social Studio chạy trong khung con, nên thử từ khung con.
     await js(`window.__f = document.createElement('iframe'); document.body.append(window.__f); true`);

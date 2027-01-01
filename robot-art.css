@@ -1,0 +1,37 @@
+/* Cử động của robot. Chỉ chạy bên trong .live để thư viện nhiều hình không tốn máy. */
+/* Chỉ đặt gốc cho phần cử động: đặt cho mọi phần sẽ làm lệch các nửa vẽ đối xứng. */
+.live :is(.figure,.head,.eyes,.arm,.wing,.cape,.flag,.jet,.halo,.core,.scan,.steam,.shadow){transform-box:fill-box}
+.live .figure{animation:r-bob 2.2s ease-in-out infinite;transform-origin:50% 100%}
+.live .head{animation:r-tilt 6.5s ease-in-out infinite;transform-origin:50% 90%}
+.live .eyes{animation:r-blink 4.6s infinite;transform-origin:center}
+.live .arm.hold{animation:r-hold 3.2s ease-in-out infinite;transform-origin:75% 12%}
+.live .arm.wave{animation:r-hold 3.2s .4s ease-in-out infinite;transform-origin:90% 8%}
+.live .wing{animation:r-flap 1.5s ease-in-out infinite;transform-origin:50% 60%}
+.live .cape,.live .flag{animation:r-sway 2.6s ease-in-out infinite;transform-origin:50% 0}
+.live .flag{transform-origin:100% 50%}
+.live .jet{animation:r-jet .28s linear infinite alternate;transform-origin:50% 0}
+.live .halo{animation:r-spin 24s linear infinite;transform-origin:center}
+.live .core{animation:r-glow 2.2s ease-in-out infinite}
+.live .scan{animation:r-scan 2.8s ease-in-out infinite}
+.live .steam{animation:r-steam 2.4s ease-out infinite}
+.live .shadow{animation:r-shadow 2.2s ease-in-out infinite;transform-origin:center}
+.live.happy .arm.wave{animation:r-wave .36s ease-in-out infinite alternate}
+.live.happy .figure,.live.alert .figure{animation-duration:.45s}
+.live.alert .arm.wave{animation:r-wave .36s ease-in-out infinite alternate}
+.live.rest .figure,.live.rest .shadow{animation-duration:4.5s}
+.live.rest .eyes{animation:none;transform:scaleY(.15)}
+.live.calm svg *{animation:none}.live.calm .figure{animation:r-bob 4.5s ease-in-out infinite}.live.calm.alert .figure{animation-duration:.6s}.live.calm .eyes{animation:r-blink 6s infinite}
+@keyframes r-bob{50%{transform:translateY(-5px)}}
+@keyframes r-tilt{0%,62%,100%{transform:rotate(0)}70%,82%{transform:rotate(-4deg)}90%{transform:rotate(3deg)}}
+@keyframes r-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes r-hold{50%{transform:rotate(5deg)}}
+@keyframes r-wave{from{transform:rotate(70deg)}to{transform:rotate(112deg)}}
+@keyframes r-flap{50%{transform:scale(.93,.86)}}
+@keyframes r-sway{50%{transform:skewX(4deg)}}
+@keyframes r-jet{to{transform:scaleY(.72);opacity:.75}}
+@keyframes r-spin{to{transform:rotate(360deg)}}
+@keyframes r-glow{50%{opacity:.55}}
+@keyframes r-scan{50%{transform:translateX(34px)}}
+@keyframes r-steam{0%{opacity:0;transform:translateY(4px)}40%{opacity:.85}100%{opacity:0;transform:translateY(-6px)}}
+@keyframes r-shadow{50%{transform:scaleX(.86)}}
+@media (prefers-reduced-motion:reduce){.live svg *{animation:none!important}}

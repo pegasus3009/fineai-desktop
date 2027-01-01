@@ -1,9 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const TOGGLES = ['walking', 'autoHide', 'quickKey', 'autoStart'], FIELDS = ['skin', 'scale', 'performanceMode', ...TOGGLES];
+const TOGGLES = ['walking', 'autoHide', 'quickKey', 'autoStart'], FIELDS = ['scale', 'performanceMode', ...TOGGLES];
 let version = '';
 function show(v) {
-  $('skin').value = v.skin; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode;
+  $('skinName').textContent = v.skinName; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode;
   for (const k of TOGGLES) $(k).checked = v[k];
   version = v.version;
   $('keyNote').textContent = v.quickKey && !v.quickKeyOk ? 'Ứng dụng khác đang giữ phím này. Tắt phím đó ở ứng dụng kia rồi bật lại.' : 'Dùng được khi đang ở ứng dụng khác.';
@@ -11,7 +11,7 @@ function show(v) {
 // Đổi là áp dụng ngay, không cần nút Lưu.
 async function apply(reset) {
   try {
-    show(await window.settings.write(reset ? { reset: true } : { skin: $('skin').value, scale: Number($('scale').value), performanceMode: $('performanceMode').value, ...Object.fromEntries(TOGGLES.map(k => [k, $(k).checked])) }));
+    show(await window.settings.write(reset ? { reset: true } : { scale: Number($('scale').value), performanceMode: $('performanceMode').value, ...Object.fromEntries(TOGGLES.map(k => [k, $(k).checked])) }));
     $('status').textContent = reset ? 'Đã khôi phục mặc định' : 'Đã lưu';
   } catch { $('status').textContent = 'Chưa lưu được. Thử lại.'; }
 }
@@ -25,3 +25,5 @@ async function metrics() {
   } catch { $('metrics').textContent = ''; }
 }
 window.settings.read().then(v => { show(v); $('reset').disabled = false; void metrics(); setInterval(metrics, 3000); }).catch(() => { $('status').textContent = 'Chưa đọc được cài đặt.'; });
+$('robots').onclick = () => window.settings.robots();
+window.settings.changed(() => void window.settings.read().then(show));
