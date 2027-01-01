@@ -1,0 +1,10 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"><title>FineAI</title><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="shell.css"></head><body><header>
+<img src="assets/tray.png" alt="" width="24" height="24"><b>FineAI</b>
+<button class="icon" data-run="back" id="back" title="Quay lại" aria-label="Quay lại" disabled><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="icon" data-run="home" title="Trang chính" aria-label="Trang chính"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
+<button class="icon" data-run="reload" id="reload" title="Tải lại (Ctrl+R)" aria-label="Tải lại"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button>
+<span id="status" role="status"></span><span class="grow"></span>
+<button class="tool" data-run="tasks" title="Mở danh sách việc"><svg viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/></svg><span>Việc</span><i id="n" hidden></i></button>
+<button class="tool" data-run="quick" title="Hỏi nhanh (Ctrl+Shift+Space)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Hỏi nhanh</span></button>
+<button class="icon" data-run="settings" title="Cài đặt ứng dụng" aria-label="Cài đặt ứng dụng"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</header><script src="shell.js"></script></body></html>

@@ -1,0 +1,29 @@
+body{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+header{display:flex;align-items:center;gap:4px;padding:10px 10px 8px 14px;-webkit-app-region:drag}
+header button{-webkit-app-region:no-drag;flex:none}
+.who{flex:1;min-width:0;margin-left:8px;line-height:1.25}.who b{display:block;font-size:15px}.who span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{display:flex;gap:4px;padding:0 14px;border-bottom:1px solid var(--line)}
+nav button{padding:8px 10px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+#count{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--panel-2);color:var(--ink);font-size:12px;font-weight:600;text-align:center}#count.over{background:var(--danger);color:#2b0509}
+section{flex:1;min-height:0;display:flex;flex-direction:column}
+#gate{align-items:center;justify-content:center;gap:8px;padding:32px;text-align:center}#gate h1{margin:0;font-size:18px}#gate p{margin:0 0 12px;color:var(--muted)}
+#log,#list{flex:1;min-height:0;overflow:auto;padding:14px}
+.m{max-width:92%;margin:0 0 12px;overflow-wrap:anywhere}
+.m.user{width:fit-content;margin-left:auto;padding:8px 12px;border-radius:14px 14px 4px 14px;background:#1b3a5c;white-space:pre-wrap}
+.m.live{color:var(--muted);white-space:pre-wrap}
+.m :is(p,ul,ol,pre,table,h4){margin:0 0 8px}.m h4{font-size:14px}.m ul,.m ol{padding-left:20px}.m code{padding:1px 4px;border-radius:4px;background:var(--panel-2);font:12.5px Consolas,monospace}.m pre{padding:10px;border-radius:8px;background:var(--panel-2);overflow:auto}.m pre code{padding:0}.m a{color:var(--accent)}.m table{display:block;overflow:auto;border-collapse:collapse;font-size:13px}.m td,.m th{padding:4px 8px;border:1px solid var(--line);text-align:left}
+.copy{padding:2px 0;border:0;background:none;color:var(--muted);font-size:12px}.copy:hover{color:var(--ink)}
+.empty{padding:28px 12px;color:var(--muted);text-align:center}.empty b{display:block;margin-bottom:4px;color:var(--ink);font-size:16px}
+.hints{display:grid;gap:8px;margin-top:16px}.hints button{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left}.hints button:hover{background:var(--panel-2)}
+.notice{margin:0;padding:0 14px 8px;color:var(--muted);font-size:13px}.notice.bad{color:var(--danger)}.link{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline}
+#ask{display:flex;align-items:flex-end;gap:4px;margin:0 12px 12px;padding:5px 5px 5px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}#ask:focus-within{border-color:var(--accent)}
+#ask textarea{flex:1;min-width:0;max-height:130px;padding:6px 0;border:0;outline:0;background:none;resize:none}
+.send{display:grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink)}.send svg{width:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#list h2{margin:12px 0 4px;color:var(--muted);font-size:12px;font-weight:600}#list h2:first-child{margin-top:0}#list h2.over{color:var(--danger)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:10px;cursor:pointer}.task:hover{background:var(--panel)}
+.task input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--ok)}.task span{flex:1;min-width:0;overflow-wrap:anywhere}.task small{display:block;color:var(--muted)}.task.done span b{text-decoration:line-through;color:var(--muted)}.task b{font-weight:500}
+#add,#noteForm{padding:12px;border-top:1px solid var(--line)}
+input:not([type=checkbox]),select,#body{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}select option{background:var(--panel)}
+#title{width:100%;margin-bottom:8px}.when{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.when select,.when input{flex:1;min-width:120px}
+#noteForm{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;border:0}#body{flex:1;padding:10px 12px;resize:none}.when .notice{flex:1;padding:0}

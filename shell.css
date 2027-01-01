@@ -1,0 +1,8 @@
+body{overflow:hidden}
+header{display:flex;align-items:center;gap:4px;height:44px;width:env(titlebar-area-width,100%);padding:0 10px 0 14px;border-bottom:1px solid var(--line);-webkit-app-region:drag}
+header button{-webkit-app-region:no-drag;flex:none}header>b{margin:0 10px 0 6px;font-size:14px}
+.grow{flex:1}#status{margin-left:8px;color:var(--muted);font-size:12px;white-space:nowrap}
+.tool{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent}.tool:hover{background:var(--panel-2)}.tool svg{width:16px;fill:none;stroke:var(--muted);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tool i{min-width:20px;padding:0 6px;border-radius:10px;background:var(--panel-2);font:600 12px/20px "Segoe UI",system-ui;text-align:center}.tool i.over{background:var(--danger);color:#2b0509}
+.busy svg{animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+@media (max-width:620px){.tool span,#status{display:none}}

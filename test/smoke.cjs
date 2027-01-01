@@ -11,10 +11,11 @@ function finish(text) { console.log(text); setTimeout(() => { console.error('FAI
 async function shot(target, name) { if (out) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, name), (await target.capturePage()).toPNG()); } }
 process.on('unhandledRejection', e => { console.error('FAIL', e); app.exit(1); });
 require('../main.js');
-const fineai = require('../fineai-window.cjs');
+const fineai = require('../fineai-window.cjs'), quick = require('../quick-window.cjs');
 app.whenReady().then(async () => {
   try {
-    const win = await until('cửa sổ FineAI', () => fineai.window()), wc = win.webContents;
+    const win = await until('cửa sổ FineAI', () => fineai.window()), wc = fineai.page();
+    await until('thanh ứng dụng', () => win.webContents.executeJavaScript(`document.querySelectorAll('header [data-run]').length === 6`));
     const js = code => wc.executeJavaScript(code);
     if (process.env.SMOKE_OFFLINE) {
       await until('trang mất mạng', () => win.contentView.children.some(v => v.webContents?.getURL().endsWith('offline.html')));
@@ -25,7 +26,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(await js(`({d:typeof window.fineDesktop,req:typeof require,proc:typeof process})`), { d: 'object', req: 'undefined', proc: 'undefined' });
     assert.equal(await js(`window.fineDesktop.takeLogin()`), null);
     assert.deepEqual(await js(`['robot', 'remind', 'look', 'dictate'].map(k => typeof window.fineDesktop[k])`), ['function', 'function', 'function', 'function']);
-    assert.equal(win.contentView.children.length <= 1, true);
+    assert.equal(win.contentView.children.length, 1);
     console.log('OK app', await js(`fetch('/api/public/version').then(r=>r.json()).then(r=>r.version)`));
     await wait(4000); await shot(wc, 'fineai.png');
     const pet = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/index.html') && w !== win);
@@ -36,7 +37,9 @@ app.whenReady().then(async () => {
     win.hide(); await js(`window.fineDesktop.remind({ title: 'Việc thử của bản kiểm tra' })`);
     await until('nhân vật báo việc', () => pet.webContents.executeJavaScript(`document.querySelector('#pet').classList.contains('alert')`));
     await shot(pet.webContents, 'nhan-vat-bao-viec.png');
-    await pet.webContents.executeJavaScript('window.fine.open()'); await until('bấm nhân vật mở việc', () => win.isVisible());
+    await pet.webContents.executeJavaScript('window.fine.open()'); await until('bấm nhân vật mở Hỏi nhanh', () => quick.window()?.isVisible());
+    await until('mời đăng nhập', () => quick.window().webContents.executeJavaScript(`document.getElementById('gateBtn').textContent === 'Đăng nhập' && !document.getElementById('gate').hidden`));
+    await shot(quick.window().webContents, 'hoi-nhanh-chua-dang-nhap.png'); quick.hide(); fineai.show();
     await until('hết báo', () => pet.webContents.executeJavaScript(`!document.querySelector('#pet').classList.contains('alert')`));
     // Hình robot từ trang: nhân vật Fine Robot đổi sang ảnh đó; thứ không phải PNG bị bỏ.
     await js(`window.fineDesktop.look('data:text/html;base64,AAAA')`);
@@ -53,7 +56,7 @@ app.whenReady().then(async () => {
     assert.equal(await wc.executeJavaScript(`window.__f.contentWindow.open('', 'la', 'width=300,height=300')`, true), null);
     await wait(500); assert.equal(BrowserWindow.getAllWindows().length, before);
     win.close(); assert.equal(win.isVisible(), false); assert.equal(win.isDestroyed(), false);
-    await pet.webContents.executeJavaScript('window.fine.open()'); await until('nhân vật mở lại FineAI', () => win.isVisible());
+    await pet.webContents.executeJavaScript('window.fine.main()'); await until('nhân vật mở lại FineAI', () => win.isVisible());
     await js(`location.href='https://fineai.vn/auth'`);
     await until('trang đăng nhập', () => js(`document.body.innerText.includes('Tiếp tục với Google')`));
     await wait(1500); await shot(wc, 'dang-nhap.png');

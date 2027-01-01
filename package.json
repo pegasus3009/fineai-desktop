@@ -1,12 +1,13 @@
 {
   "name": "fineai-desktop",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "test": "node --test test/*.test.cjs",
-    "test:app": "electron test/smoke.cjs"
+    "test:app": "electron test/smoke.cjs",
+    "test:quick": "electron test/quick-flow.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -39,6 +40,19 @@
       "offline.css",
       "offline.js",
       "offline-preload.js",
+      "page-quick.js",
+      "quick-data.cjs",
+      "quick-window.cjs",
+      "quick-preload.js",
+      "quick.html",
+      "quick.css",
+      "quick.js",
+      "markdown.js",
+      "theme.css",
+      "shell.html",
+      "shell.css",
+      "shell.js",
+      "shell-preload.js",
       "assets/**"
     ],
     "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",

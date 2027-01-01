@@ -1,6 +1,6 @@
 # FineAI Desktop
 
-Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là lối mở nhanh, hiện đúng Robot đang dùng trên web, số việc hôm nay và báo khi một việc đến giờ.
+Ứng dụng Windows của FineAI. Cửa sổ chính mở đúng FineAI đang chạy tại `https://fineai.vn`, nên hội thoại, tài liệu, trí nhớ và nhắc việc dùng chung một tài khoản và một kho dữ liệu với Web và Mobile. Nhân vật trên màn hình là cổng giao tiếp nhanh: bấm vào (hoặc Ctrl+Shift+Space) để hỏi FINE, xem, thêm và đánh xong việc, ghi chú; bấm đúp để mở cửa sổ chính. Nhân vật hiện đúng Robot đang dùng trên web, số việc hôm nay và báo khi một việc đến giờ.
 
 | Nền tảng | Cách chạy | Dữ liệu |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 
 ## Giới hạn hiện tại
 
+- Ô Hỏi nhanh cần cửa sổ FineAI đang ở trang chính và đã đăng nhập; gửi kèm tệp và các bước cần xác nhận làm trong cửa sổ chính.
 - Nhắc việc bằng thông báo Windows chỉ có khi ứng dụng đang chạy (kể cả chạy ẩn ở khay hệ thống) và đã đăng nhập; tắt ứng dụng thì nhắc việc tới qua Telegram, email hoặc điện thoại. Chưa theo giờ yên lặng đặt trên web.
 - Kết nối plugin Google (Lịch, Docs): Google chặn cửa sổ nhúng, nên ứng dụng mời mở Kho plugin bằng trình duyệt; kết nối theo tài khoản nên Desktop dùng được luôn. TikTok kết nối ngay trong cửa sổ ứng dụng.
 - Chụp màn hình đính kèm chụp cả màn hình đang chứa cửa sổ FineAI, chưa chọn được từng cửa sổ.
@@ -33,11 +34,13 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 - `main.js`: nhân vật, khay hệ thống, cài đặt.
 - `fineai-window.cjs`: cửa sổ FineAI, đăng nhập, mất mạng, cửa sổ kết nối, chụp màn hình.
 - `app-preload.js`: cầu nối `fineDesktop`; trang chỉ gửi số việc hôm nay, số quá hạn và tên việc đến giờ (`public/fine-app/desktop-link.mjs` ở repo `fine-ai`).
+- `quick-window.cjs`, `quick.*`, `markdown.js`: ô Hỏi nhanh. `page-quick.js` chạy trong trang FINE, gõ vào đúng ô chat và lưu qua đúng kho của trang (`fineDocumentHost`, `fineChatHost`, `#cin`, `#csend`, `#newChat`, `[data-toggle]`), nên Token, hội thoại và dữ liệu giống hệt web; `quick-data.cjs` kiểm tra dữ liệu hai chiều. Đổi các tên trên ở repo `fine-ai` thì chạy lại `npm run test:quick`.
+- `shell.*`: thanh ứng dụng phía trên trang; `theme.css`: màu chung.
 - `policy.cjs`: địa chỉ và quyền được phép.
 - `browser-login.cjs`: nhận vé đăng nhập từ trình duyệt.
 
 ## Phát triển
 
-Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` hoặc `feature/v0.5-robot-link`.
+Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` hoặc `feature/v0.7-quick-chat`.
 
 Các nhánh `feature/v0.3-*` là thử nghiệm máy chủ Staging riêng, đã được thay bằng cách trên.

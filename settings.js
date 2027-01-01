@@ -1,3 +1,27 @@
-const $=id=>document.getElementById(id);function show(v){$('skin').value=v.skin;$('scale').value=String(v.scale);$('walking').checked=v.walking;$('autoStart').checked=v.autoStart;$('performanceMode').value=v.performanceMode;$('autoHide').checked=v.autoHide;}async function apply(reset){try{show(await window.settings.write(reset?{reset:true}:{skin:$('skin').value,scale:Number($('scale').value),walking:$('walking').checked,autoStart:$('autoStart').checked,performanceMode:$('performanceMode').value,autoHide:$('autoHide').checked}));$('status').textContent='Đã áp dụng thiết lập.';}catch(e){$('status').textContent=e.message;}}$('save').onclick=()=>apply(false);$('reset').onclick=()=>apply(true);window.settings.read().then(v=>{show(v);$('save').disabled=false;$('reset').disabled=false;}).catch(e=>$('status').textContent=e.message);
-
-async function metrics(){try{const m=await window.settings.metrics();$('metrics').textContent=`CPU: ${m.cpu.toFixed(1)}% | RAM: ${m.ram.toFixed(0)} MB | ${m.count} processes | Fullscreen: ${m.detectorStatus}`;}catch(e){$('metrics').textContent=e.message;}}metrics();setInterval(metrics,2000);
+'use strict';
+const $ = id => document.getElementById(id);
+const TOGGLES = ['walking', 'autoHide', 'quickKey', 'autoStart'], FIELDS = ['skin', 'scale', 'performanceMode', ...TOGGLES];
+let version = '';
+function show(v) {
+  $('skin').value = v.skin; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode;
+  for (const k of TOGGLES) $(k).checked = v[k];
+  version = v.version;
+  $('keyNote').textContent = v.quickKey && !v.quickKeyOk ? 'Ứng dụng khác đang giữ phím này. Tắt phím đó ở ứng dụng kia rồi bật lại.' : 'Dùng được khi đang ở ứng dụng khác.';
+}
+// Đổi là áp dụng ngay, không cần nút Lưu.
+async function apply(reset) {
+  try {
+    show(await window.settings.write(reset ? { reset: true } : { skin: $('skin').value, scale: Number($('scale').value), performanceMode: $('performanceMode').value, ...Object.fromEntries(TOGGLES.map(k => [k, $(k).checked])) }));
+    $('status').textContent = reset ? 'Đã khôi phục mặc định' : 'Đã lưu';
+  } catch { $('status').textContent = 'Chưa lưu được. Thử lại.'; }
+}
+for (const k of FIELDS) $(k).onchange = () => void apply(false);
+$('reset').onclick = () => void apply(true);
+async function metrics() {
+  try {
+    const m = await window.settings.metrics();
+    $('metrics').textContent = `Phiên bản ${version} · CPU ${m.cpu.toFixed(1)}% · Bộ nhớ ${m.ram.toFixed(0)} MB`;
+    $('detector').textContent = $('autoHide').checked && m.detectorStatus === 'Unavailable' ? 'Chưa nhận biết được toàn màn hình trên máy này.' : '';
+  } catch { $('metrics').textContent = ''; }
+}
+window.settings.read().then(v => { show(v); $('reset').disabled = false; void metrics(); setInterval(metrics, 3000); }).catch(() => { $('status').textContent = 'Chưa đọc được cài đặt.'; });
