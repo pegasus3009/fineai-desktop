@@ -48,3 +48,15 @@ Phiên đăng nhập nằm trong hồ sơ riêng của ứng dụng (`persist:fi
 Cần Node.js 22.12 trở lên. `npm ci`, `npm start`, `npm test` (quy tắc), `npm run test:app` (mở ứng dụng thật, không đăng nhập), `npm run test:quick` (ô Hỏi nhanh trên trang thật với tài khoản và AI giả), `npm run test:folder` (thư mục trên máy), `npm run dist` (bản cài). GitHub Actions dựng bản cài Windows khi đẩy lên `feature/v0.4-unified` `feature/v0.5-robot-link` `feature/v0.7-quick-chat`, `feature/v0.8-robots`, `feature/v0.9-desktop-agent` hoặc `feature/v0.10-folders`.
 
 Các nhánh `feature/v0.3-*` là thử nghiệm máy chủ Staging riêng, đã được thay bằng cách trên.
+
+## Bản Microsoft Store (MSIX)
+
+Bản gọn dùng chung mã nguồn, bật bằng `store.cjs`: giữ trò chuyện, lịch tuần, sổ tay, tài liệu, robot và Hỏi nhanh; bước nhập khóa AI chỉ hiện khi hỏi AI mà chưa có khóa. Bộ cài thường không đổi.
+
+1. Trong Partner Center, giữ tên ứng dụng rồi mở **Product identity**. Chép đúng từng chữ ba giá trị vào `store.json`: `identityName` (Package/Identity/Name), `publisher` (Package/Identity/Publisher), `publisherDisplayName`. `displayName` phải là tên đã giữ.
+2. Đẩy lên một nhánh `feature/store-*`. Quy trình **FineAI cho Microsoft Store (MSIX)** chạy kiểm thử, đóng gói, cài và chạy thử trên Windows, rồi để gói trong mục Artifacts. Nhánh này không phát hành gì cho trang tải về.
+3. Gói `.msix` chưa ký là đúng: Microsoft ký sau khi duyệt. Mỗi lần nộp bản mới, tăng `version` trong `store.json`.
+
+Chạy thử: `npm run test:store`. Dựng lại ảnh giới thiệu với dữ liệu mẫu: `SMOKE_OUT=store-listing npx electron test/store-listing.cjs`.
+
+Không đưa mật khẩu tài khoản dùng thử vào kho mã này; chỉ nhập trong Partner Center.

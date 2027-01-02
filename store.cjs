@@ -31,5 +31,7 @@ const CSS = [
   '#fsNav details:has(#fsCreate)', '#fsNav details:has(#fsZaloAssistant)', '#fsNav [title="Kho plugin"]', '#fsNav [title="Điểm danh & Danh hiệu"]', '#fsNav [title="Nhiệm vụ Tân thủ"]',
   '#fineCircleEntry', '#micBtn', '.fine-live-btn', '[data-pick="rec"]', '#fineDailyHome', '#fineNewBot', '#fineCompanionBody', '#fineAgentsSettings', '#fineAppearancePremium',
   '#fine-settings-tab-download', '#fine-settings-download', '#fine-settings-tab-card', '.fine-mcp-info', '.fine-circle-notification-settings', '[id^="zalo-proposal-"]', '.office-confirm-card', 'body>#tbadge',
-].join(',') + '{display:none!important}';
+].join(',') + '{display:none!important}'
+  // Hai chỗ chữ khó đọc của trang: dòng phụ đè lên trạng thái đồng bộ, nhãn "Của tôi" trùng màu nền.
+  + 'header.top .brand{flex:none!important;width:auto!important}header.top .brand .sub{display:none!important}#fsWeek .fine-week-tag{background:#5ce1ff!important;color:#050a13!important}';
 module.exports = { on, CONTACT, CSS, page, blocked, report, permission: name => PERMISSIONS.has(name) };
