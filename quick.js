@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id), call = (op, v) => window.quick.call(op, v);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-let tab = 'chat', status = '', asking = false, live = null, retry = null, logKey = '', saving = false;
+let tab = 'chat', status = '', asking = false, live = null, retry = null, logKey = '', saving = false, store = false;
 const GATES = {
   loading: ['Đang mở FineAI', 'Đang tải tài khoản và dữ liệu của bạn.', ''],
   signed_out: ['Đăng nhập để bắt đầu', 'Robot dùng chung tài khoản với fineai.vn trên web và điện thoại.', 'Đăng nhập'],
@@ -35,6 +35,7 @@ async function refresh() {
   const late = new Date().getHours() >= 17, opt = $('when').querySelector('[value=today]'); opt.hidden = opt.disabled = late; if (late && $('when').value === 'today') $('when').value = '';
   clearTimeout(retry);
   const s = await call('state'), was = status;
+  if (s.store && !store) { store = true; for (const id of ['folder', 'shot', 'mic']) $(id).hidden = true; logKey = ''; }
   status = s.status === 'ready' || GATES[s.status] ? s.status : 'failed';
   const gate = GATES[status];
   $('gate').hidden = !gate; document.querySelector('nav').hidden = !!gate; $('fresh').disabled = $('recent').disabled = !!gate || asking; if (gate) closeChats();
@@ -58,7 +59,7 @@ function bubble(role, text, acts) {
   if (role === 'user') text = text.replace(/\n?"""\n?/g, '\n').trim();
   const m = el('div', 'm ' + role);
   if (role === 'user') m.textContent = (text.length > 700 ? text.slice(0, 700) + '…' : text) || 'Tệp đính kèm';
-  else { m.append(window.renderMarkdown(text)); const c = el('button', 'copy', 'Chép'); c.type = 'button'; c.onclick = async () => { await navigator.clipboard.writeText(text); c.textContent = 'Đã chép'; setTimeout(() => { c.textContent = 'Chép'; }, 1500); }; m.append(c); }
+  else { m.append(window.renderMarkdown(text)); const c = el('button', 'copy', 'Chép'); c.type = 'button'; c.onclick = async () => { await navigator.clipboard.writeText(text); c.textContent = 'Đã chép'; setTimeout(() => { c.textContent = 'Chép'; }, 1500); }; m.append(c); if (store) { const b = el('button', 'copy', 'Báo cáo nội dung'); b.type = 'button'; b.onclick = () => void call('report', text); m.append(b); } }
   if (acts?.length) { const d = el('div', 'did'); d.append(...acts.map(a => el('span', '', a))); m.append(d); }
   return m;
 }

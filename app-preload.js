@@ -2,6 +2,8 @@
 // nhận từ trang số việc hôm nay, tên việc vừa đến giờ và hình robot đang dùng cho nhân vật,
 // và bật gõ giọng nói của Windows cho ô đang nhập.
 const { contextBridge, ipcRenderer } = require('electron');
+// Bản Microsoft Store (store.cjs) bỏ giọng nói và thêm báo cáo nội dung AI.
+const store = process.argv.includes('--fine-store');
 if (location.origin === 'https://fineai.vn' && window.top === window.self) {
   contextBridge.exposeInMainWorld('fineDesktop', Object.freeze({
     platform: 'windows',
@@ -10,7 +12,7 @@ if (location.origin === 'https://fineai.vn' && window.top === window.self) {
     robot: state => ipcRenderer.send('fine:robot', state),
     remind: note => ipcRenderer.send('fine:remind', note),
     look: png => ipcRenderer.send('fine:look', png),
-    dictate: () => ipcRenderer.send('fine:dictate'),
+    ...(store ? { store: true, report: text => ipcRenderer.send('fine:report', text) } : { dictate: () => ipcRenderer.send('fine:dictate') }),
   }));
 }
 // Móc quanh AI của trang để ô Hỏi nhanh thêm được công cụ thư mục vào đúng lượt hỏi của nó (page-quick.js).

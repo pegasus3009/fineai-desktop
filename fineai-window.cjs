@@ -6,10 +6,12 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const policy = require('./policy.cjs');
+const store = require('./store.cjs');
 const { startBrowserLogin } = require('./browser-login.cjs');
 
 const OFFLINE = path.join(__dirname, 'offline.html');
 const QUICK = fs.readFileSync(path.join(__dirname, 'page-quick.js'), 'utf8');
+const STORE = store.on ? fs.readFileSync(path.join(__dirname, 'page-store.js'), 'utf8') : '';
 const BAR = 44;
 // win: khung cửa sổ với thanh ứng dụng của máy. view: trang fineai.vn nằm dưới thanh đó, tách riêng quyền.
 let win = null, view = null, htmlFull = false, badge = { today: 0, overdue: 0 }, quitting = false, login = null, ticket = null, lastUrl = policy.HOME, offline = false;
@@ -32,6 +34,13 @@ function saveBounds() {
 
 function appSession() {
   const s = session.fromPartition('persist:fineai');
+  if (store.on) {
+    const allow = (name, url) => store.permission(name) && policy.permission(name, url);
+    s.setPermissionRequestHandler((_wc, name, done, details) => done(allow(name, details.requestingUrl)));
+    s.setPermissionCheckHandler((_wc, name, origin) => allow(name, origin));
+    s.webRequest.onBeforeRequest((d, done) => done({ cancel: store.blocked(d) }));
+    return s;
+  }
   s.setPermissionRequestHandler((_wc, name, done, details) => done(policy.permission(name, details.requestingUrl)));
   s.setPermissionCheckHandler((_wc, name, origin) => policy.permission(name, origin));
   s.setDisplayMediaRequestHandler((request, done) => { void pickScreen(request).then(done, () => done(null)); });
@@ -74,7 +83,7 @@ function create(appSessionInstance) {
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('did-finish-load', sendShell);
   void win.loadFile(path.join(__dirname, 'shell.html'));
-  view = new WebContentsView({ webPreferences: { session: appSessionInstance, preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  view = new WebContentsView({ webPreferences: { session: appSessionInstance, preload: path.join(__dirname, 'app-preload.js'), additionalArguments: store.on ? ['--fine-store'] : [], contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   view.setBackgroundColor('#0a1120');
   win.contentView.addChildView(view);
   win.on('resize', fit); fit();
@@ -84,11 +93,13 @@ function create(appSessionInstance) {
   wc.on('leave-html-full-screen', () => { htmlFull = false; fit(); });
   for (const name of ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page']) wc.on(name, sendShell);
   wc.on('dom-ready', () => { void wc.insertCSS(SCROLLBAR).catch(() => {}); });
+  if (store.on) wc.on('dom-ready', () => { if (!policy.isApp(wc.getURL())) return; void wc.insertCSS(store.CSS).catch(() => {}); void wc.executeJavaScript(STORE).catch(e => console.error('Store page:', e.message)); });
   wc.on('did-finish-load', () => { if (policy.isApp(wc.getURL())) void wc.executeJavaScript(QUICK).catch(() => {}); });
   win.on('focus', () => setImmediate(() => { if (win?.isFocused()) (offlineView || view).webContents.focus(); }));
   const guard = e => {
     if (e.isMainFrame === false) return;
     const rule = policy.navigation(e.url);
+    if (rule.action === 'allow' && store.on && !store.page(e.url)) { e.preventDefault(); setImmediate(() => void load(policy.HOME)); return; }
     if (rule.action === 'allow') return;
     e.preventDefault();
     if (rule.action === 'login') void signIn(rule.provider, e.url);
@@ -97,14 +108,14 @@ function create(appSessionInstance) {
   wc.on('will-navigate', guard);
   wc.on('will-redirect', guard);
   wc.setWindowOpenHandler(({ url, frameName }) => {
-    if (policy.popup(frameName, url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 600, height: 720, parent: win, titleBarStyle: 'default', titleBarOverlay: false, show: true, title: 'FineAI - Kết nối', backgroundColor: '#ffffff', autoHideMenuBar: true } };
+    if (!store.on && policy.popup(frameName, url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 600, height: 720, parent: win, titleBarStyle: 'default', titleBarOverlay: false, show: true, title: 'FineAI - Kết nối', backgroundColor: '#ffffff', autoHideMenuBar: true } };
     openExternal(url); return { action: 'deny' };
   });
   wc.on('did-create-window', guardPopup);
   // Chuột phải trong ô nhập: gõ giọng nói của Windows và cắt, chép, dán.
   wc.on('context-menu', (_e, p) => {
     const items = [];
-    if (p.isEditable) items.push(...(process.platform === 'win32' ? [{ label: 'Nhập bằng giọng nói (Windows)', click: () => void dictate() }, { type: 'separator' }] : []), { label: 'Cắt', role: 'cut' }, { label: 'Chép', role: 'copy' }, { label: 'Dán', role: 'paste' }, { label: 'Chọn tất cả', role: 'selectAll' });
+    if (p.isEditable) items.push(...(process.platform === 'win32' && !store.on ? [{ label: 'Nhập bằng giọng nói (Windows)', click: () => void dictate() }, { type: 'separator' }] : []), { label: 'Cắt', role: 'cut' }, { label: 'Chép', role: 'copy' }, { label: 'Dán', role: 'paste' }, { label: 'Chọn tất cả', role: 'selectAll' });
     else if (p.selectionText.trim()) items.push({ label: 'Chép', role: 'copy' });
     if (policy.external(p.linkURL)) items.push({ label: 'Chép liên kết', click: () => clipboard.writeText(p.linkURL) });
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
@@ -213,7 +224,7 @@ ipcMain.handle('fine:sign-in', e => { if (trusted(e)) void signIn(); });
 const WIN_H = "$k=Add-Type -Namespace Fine -Name Keys -PassThru -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);';$z=[UIntPtr]::Zero;$k::keybd_event(0x5B,0,0,$z);$k::keybd_event(0x48,0,0,$z);$k::keybd_event(0x48,0,2,$z);$k::keybd_event(0x5B,0,2,$z)";
 let dictating = null;
 function dictate(target = win) {
-  if (process.platform !== 'win32' || !target || !target.isFocused()) return Promise.resolve(false);
+  if (store.on || process.platform !== 'win32' || !target || !target.isFocused()) return Promise.resolve(false);
   return dictating ??= new Promise(resolve => {
     const done = ok => { dictating = null; resolve(ok); };
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(WIN_H, 'utf16le').toString('base64')], { windowsHide: true });
@@ -222,6 +233,14 @@ function dictate(target = win) {
   });
 }
 ipcMain.on('fine:dictate', e => { if (trusted(e)) void dictate(); });
+// Báo cáo nội dung AI không phù hợp (bản Microsoft Store): mở thư soạn sẵn hoặc chép nội dung, không tự gửi.
+async function report(text, parent = win) {
+  const r = store.report(text, app.getVersion());
+  const { response } = await dialog.showMessageBox(parent, { type: 'question', title: 'FineAI', message: 'Báo cáo câu trả lời của AI?', detail: `Báo cáo gồm câu trả lời này và được gửi tới ${store.CONTACT}. Bạn xem lại và tự bấm gửi trong ứng dụng thư.`, buttons: ['Mở ứng dụng thư', 'Chép nội dung báo cáo', 'Hủy'], defaultId: 0, cancelId: 2, noLink: true });
+  if (response === 0) await shell.openExternal(r.url).catch(() => { clipboard.writeText(r.text); return note('Chưa mở được ứng dụng thư', `Nội dung báo cáo đã được chép. Dán vào thư gửi tới ${store.CONTACT}.`); });
+  else if (response === 1) clipboard.writeText(r.text);
+}
+if (store.on) ipcMain.on('fine:report', (e, v) => { if (trusted(e)) void report(v); });
 let robot = () => {};
 ipcMain.on('fine:look', (e, v) => { const png = trusted(e) ? policy.look(v) : null; if (png) robot('look', png); });
 ipcMain.on('fine:robot', (e, v) => { if (!trusted(e)) return; badge = policy.robotState(v); sendShell(); robot('state', badge); });
@@ -264,4 +283,4 @@ async function quick(op, value) {
 }
 // Cửa sổ ẩn bị Chromium làm chậm hẹn giờ; chỉ tắt việc đó trong lúc FINE đang trả lời ô Hỏi nhanh.
 const keepAwake = on => { view?.webContents.setBackgroundThrottling(!on); };
-module.exports = { show, background, toggle, signIn, saveBounds, window: () => win, page: () => view?.webContents, quick, keepAwake, openTasks, openLink: openExternal, reload, onShell: fn => { onShell = fn; }, focused: () => !!win && win.isVisible() && win.isFocused(), dictate, onRobot: fn => { robot = fn; } };
+module.exports = { show, background, toggle, signIn, saveBounds, window: () => win, page: () => view?.webContents, quick, keepAwake, openTasks, openLink: openExternal, report, reload, onShell: fn => { onShell = fn; }, focused: () => !!win && win.isVisible() && win.isFocused(), dictate, onRobot: fn => { robot = fn; } };

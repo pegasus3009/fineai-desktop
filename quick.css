@@ -13,7 +13,7 @@ section{flex:1;min-height:0;display:flex;flex-direction:column}
 .m.user{width:fit-content;margin-left:auto;padding:8px 12px;border-radius:14px 14px 4px 14px;background:#1b3a5c;white-space:pre-wrap}
 .m.live{color:var(--muted);white-space:pre-wrap}
 .m :is(p,ul,ol,pre,table,h4){margin:0 0 8px}.m h4{font-size:14px}.m ul,.m ol{padding-left:20px}.m code{padding:1px 4px;border-radius:4px;background:var(--panel-2);font:12.5px Consolas,monospace}.m pre{padding:10px;border-radius:8px;background:var(--panel-2);overflow:auto}.m pre code{padding:0}.m a{color:var(--accent)}.m table{display:block;overflow:auto;border-collapse:collapse;font-size:13px}.m td,.m th{padding:4px 8px;border:1px solid var(--line);text-align:left}
-.copy{padding:2px 0;border:0;background:none;color:var(--muted);font-size:12px}.copy:hover{color:var(--ink)}
+.copy{padding:2px 0;border:0;background:none;color:var(--muted);font-size:12px}.copy:hover{color:var(--ink)}.copy+.copy{margin-left:12px}
 .empty{padding:28px 12px;color:var(--muted);text-align:center}.empty b{display:block;margin-bottom:4px;color:var(--ink);font-size:16px}
 .hints{display:grid;gap:8px;margin-top:16px}.hints button{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left}.hints button:hover{background:var(--panel-2)}
 .notice{margin:0;padding:0 14px 8px;color:var(--muted);font-size:13px}.notice.bad{color:var(--danger)}.link{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline}

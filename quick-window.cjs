@@ -8,9 +8,11 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const fineai = require('./fineai-window.cjs');
 const data = require('./quick-data.cjs');
-const capture = require('./capture.cjs');
-const local = require('./folder.cjs');
-const docx = require('./docx.cjs');
+// Gói Store không kèm chụp màn hình và làm việc với thư mục.
+const store = require('./store.cjs').on;
+const capture = store ? null : require('./capture.cjs');
+const local = store ? null : require('./folder.cjs');
+const docx = store ? null : require('./docx.cjs');
 
 const SIZE = { width: 400, height: 600 };
 let win = null, pinned = false, hiddenAt = 0, asking = false, anchor = () => null, answered = () => {}, changed = () => {}, hiding = () => {}, quitting = false, want = 'chat', holding = false, loaded = false, inbox = [], late = '';
@@ -115,7 +117,7 @@ async function ask(text, files) {
       for (const n of r.needs || []) void serve(f, n).catch(error => console.error('Folder', error.message));
       if (r.status === 'running') win?.webContents.send('quick:partial', r.text || '');
     }
-    if (r.status === 'done' && !win?.isVisible()) answered(r.text || '', !!r.confirms?.some(c => c.ready));
+    if (r.status === 'done' && !win?.isVisible()) answered(r.text || '', !store && !!r.confirms?.some(c => c.ready));
     return r;
   } finally { asking = false; pending?.end(false, 'Lượt hỏi đã dừng.'); fineai.keepAwake(false); }
 }
@@ -160,7 +162,7 @@ async function look() {
   return image.isEmpty() ? {} : { image };
 }
 const stamp = v => (v.text ? 't' + v.text : v.image ? 'i' + JSON.stringify(v.image.getSize()) + v.image.resize({ width: 24 }).toDataURL() : '');
-let seen = '', last = ''; app.whenReady().then(look).then(v => { seen = stamp(v); }).catch(() => {});
+let seen = '', last = ''; if (!store) app.whenReady().then(look).then(v => { seen = stamp(v); }).catch(() => {});
 async function clip() {
   const v = await look(); last = stamp(v);
   if (!last || last === seen) return { status: 'ok' };
@@ -168,7 +170,7 @@ async function clip() {
   return v.text.length < 12 || v.text.length > 15000 ? { status: 'ok' } : { status: 'ok', text: v.text };
 }
 const OPS = {
-  state: async () => { const r = data.fromPage(await fineai.quick('state')); return { ...r, asking, folder: folder?.name || '', confirms: [...(r.confirms || []), ...(pending ? [pending.card] : [])] }; },
+  state: async () => { const r = data.fromPage(await fineai.quick('state')); if (store) return { ...r, asking, store, confirms: [] }; return { ...r, asking, folder: folder?.name || '', confirms: [...(r.confirms || []), ...(pending ? [pending.card] : [])] }; },
   folder: openFolder, folderClose: closeFolder, folderShow: async () => { if (folder) await shell.openPath(folder.dir); return { status: 'ok' }; },
   ask: v => { const q = data.question(v?.text), f = data.files(v?.files); return f.error ? { status: 'files', text: f.error } : q ? ask(q, f.files) : { status: 'failed' }; },
   pick, capture: shot, clip, clipUsed: () => { seen = last; return { status: 'ok' }; },
@@ -185,11 +187,14 @@ const OPS = {
   link: v => { fineai.openLink(v); return { status: 'ok' }; },
   pin: v => { pinned = v === true; return { status: 'ok' }; },
   dictate: async () => ({ status: (await fineai.dictate(win)) ? 'ok' : 'failed' }),
+  report: async v => { holding = true; try { await fineai.report(v, win); } finally { holding = false; win?.focus(); } return { status: 'ok' }; },
   hide: () => { hide(); return { status: 'ok' }; },
   tab: () => ({ status: 'ok', text: want }),
 };
+// Phần bản Store không có. Nội dung vừa chép cũng không được xem.
+const OFF = new Set(['folder', 'folderClose', 'folderShow', 'capture', 'clip', 'clipUsed', 'dictate', 'confirm']);
 ipcMain.handle('quick:call', async (e, op, value) => {
-  if (!win || e.sender !== win.webContents || !Object.hasOwn(OPS, op)) return { status: 'failed' };
+  if (!win || e.sender !== win.webContents || !Object.hasOwn(OPS, op) || (store && OFF.has(op)) || (!store && op === 'report')) return { status: 'failed' };
   try { return await OPS[op](value); } catch (error) { console.error('Quick', op, error.message); return { status: 'failed' }; }
 });
 module.exports = { open, hide, toggle, shot, drop, window: () => win, setup: v => { anchor = v.anchor; answered = v.answered; changed = v.changed; hiding = v.hiding; } };

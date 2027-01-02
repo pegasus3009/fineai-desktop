@@ -8,7 +8,9 @@
     "test": "node --test test/*.test.cjs",
     "test:app": "electron test/smoke.cjs",
     "test:quick": "electron test/quick-flow.cjs",
-    "test:folder": "electron test/folder-flow.cjs"
+    "test:folder": "electron test/folder-flow.cjs",
+    "dist:store": "electron-builder --config electron-builder.store.cjs --win appx --x64 --publish never",
+    "test:store": "electron test/store-flow.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -68,6 +70,7 @@
       "capture.html",
       "capture.css",
       "capture.js",
+      "store.cjs",
       "assets/**"
     ],
     "artifactName": "FineAI-Desktop-Setup-${version}-${arch}.${ext}",

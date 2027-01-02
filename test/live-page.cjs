@@ -17,8 +17,16 @@ app.whenReady().then(() => {
     const script = body => new Response(body, { headers: { 'content-type': 'text/javascript' } }), fake = fs.readFileSync(path.join(__dirname, 'fake-account.js'), 'utf8');
     if (u.pathname === '/fine-app/claude-shim.js') return script(fake);
     // Bản đã Publish gộp các tệp khởi động thành một: thay bằng chính các tệp đó, trừ phần nối tài khoản.
+    if (/^\/fine-app\/perf-start-/.test(u.pathname) && process.env.LIVE_MENU) return script(await withMenu(r.url, live, fake));
     if (/^\/fine-app\/perf-start-/.test(u.pathname)) return script((await Promise.all(['chat-presentation', 'ai-progress'].map(async n => (await live(`https://fineai.vn/fine-app/${n}.js`)).text()))).join('\n;') + '\n;' + fake);
     return live(r.url);
   });
 });
+// Cho bản Store: thêm menu và gói công cụ thật (Cấu hình, trang chủ…) của bản đang chạy, vẫn với tài khoản giả.
+async function withMenu(url, live, fake) {
+  const tools = (await (await live(url)).text()).match(/\/fine-app\/perf-tools-[a-z0-9]+\.js\?v=[a-z0-9]+/)?.[0];
+  assert.ok(tools, 'không thấy gói công cụ của trang');
+  const parts = await Promise.all(['chat-presentation', 'ai-progress', 'shell-nav'].map(async n => (await live(`https://fineai.vn/fine-app/${n}.js`)).text()));
+  return [...parts, `window.fineWhenReady=f=>queueMicrotask(f);window.__fineReady=true;{let p;window.fineLoad=k=>k==='documents'?Promise.resolve():p??=import(${JSON.stringify(tools)}).then(()=>{window.__tools=true;dispatchEvent(new Event('fine:tools-ready'))});addEventListener('DOMContentLoaded',()=>setTimeout(()=>window.fineLoad('tools').catch(e=>{window.__toolsError=String(e)}),100));}`, fake].join('\n;');
+}
 module.exports = { wait, until, shot, finish, out };

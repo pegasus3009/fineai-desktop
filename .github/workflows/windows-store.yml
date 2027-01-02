@@ -1,0 +1,108 @@
+name: FineAI cho Microsoft Store (MSIX)
+on:
+  push:
+    branches: ['feature/store-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fineai-store-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  msix:
+    if: github.repository == 'pegasus3009/fineai-desktop'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and test
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Compact edition on the live page with a fake account
+        shell: pwsh
+        timeout-minutes: 4
+        env:
+          SMOKE_OUT: ${{ github.workspace }}\store-out\anh-chup
+        run: |
+          npm run test:store
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build the unsigned MSIX (Microsoft signs it after review)
+        shell: pwsh
+        run: |
+          npm run dist:store
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force store-out | Out-Null
+          Copy-Item dist-store/*.msix store-out/
+      - name: Check the package contents and manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $id = Get-Content store.json -Raw | ConvertFrom-Json
+          $msix = Get-Item store-out/*.msix
+          $kit = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makeappx.exe' | Sort-Object FullName | Select-Object -Last 1).DirectoryName
+          "KIT=$kit" >> $env:GITHUB_ENV
+          $out = Join-Path $env:RUNNER_TEMP 'goi'
+          & "$kit\makeappx.exe" unpack /p $msix.FullName /d $out /o | Select-Object -Last 1
+          [xml]$m = Get-Content "$out\AppxManifest.xml" -Raw
+          $i = $m.Package.Identity
+          "Name=$($i.Name) Publisher=$($i.Publisher) Version=$($i.Version) Arch=$($i.ProcessorArchitecture)"
+          "Capabilities=" + (($m.Package.Capabilities.ChildNodes | ForEach-Object { $_.Name }) -join ',')
+          if ($i.Name -ne $id.identityName -or $i.Publisher -cne $id.publisher -or $i.Version -ne "$($id.version).0") { throw 'Identity does not match store.json' }
+          npx --no-install asar list "$out\app\resources\app.asar" | Tee-Object -Variable files | Out-Null
+          foreach ($no in 'folder.cjs','docx.cjs','capture.cjs','fullscreen.ps1','store.json') { if ($files -match [regex]::Escape($no)) { throw "$no must not ship" } }
+          foreach ($yes in 'page-store.js','store.cjs','main.js') { if (-not ($files -match [regex]::Escape($yes))) { throw "$yes missing" } }
+      - name: Install a test-signed copy, run it, uninstall it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $id = Get-Content store.json -Raw | ConvertFrom-Json
+          $test = Join-Path $env:RUNNER_TEMP 'thu.msix'
+          Copy-Item (Get-Item store-out/*.msix).FullName $test
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\thu.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\thu.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\thu.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          & "$env:KIT\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint $test
+          if ($LASTEXITCODE) { throw 'Test signing failed' }
+          powershell.exe -NoProfile -Command "Add-AppxPackage -Path '$test' -ErrorAction Stop"
+          if ($LASTEXITCODE) { throw 'Add-AppxPackage failed' }
+          $script = @"
+          `$p = Get-AppxPackage -Name '$($id.identityName)'
+          "Installed `$(`$p.PackageFullName)"
+          Invoke-CommandInDesktopPackage -PackageFamilyName `$p.PackageFamilyName -AppId 'FineAI' -Command "`$(`$p.InstallLocation)\app\FineAI.exe" -Args '--remote-debugging-port=9333'
+          "@
+          powershell.exe -NoProfile -Command $script
+          node test/installed-store.cjs 9333
+          $ok = $LASTEXITCODE
+          Get-Process FineAI -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          powershell.exe -NoProfile -Command "Get-AppxPackage -Name '$($id.identityName)' | Remove-AppxPackage -ErrorAction Stop; if (Get-AppxPackage -Name '$($id.identityName)') { exit 1 }"
+          if ($LASTEXITCODE) { throw 'Uninstall failed' }
+          if ($ok) { exit $ok }
+      - name: Windows App Certification Kit
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $wack = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
+          if (-not (Test-Path $wack)) { Write-Host '::warning::Windows App Certification Kit is not on this machine'; exit 0 }
+          & $wack reset | Out-Null
+          & $wack test -appxpackagepath "$env:RUNNER_TEMP\thu.msix" -reportoutputpath "$pwd\store-out\wack.xml"
+          [xml]$r = Get-Content store-out\wack.xml -Raw
+          "OVERALL=$($r.REPORT.OVERALL_RESULT)"
+          $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText) | $($_.NAME) | $(($_.MESSAGES.MESSAGE.TEXT | Select-Object -First 3) -join ' // ')" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fineai-store-${{ github.sha }}
+          path: store-out/
+          retention-days: 30

@@ -6,6 +6,7 @@ function show(v) {
   $('skinName').textContent = v.skinName; $('scale').value = String(v.scale); $('performanceMode').value = v.performanceMode; $('quickKey').value = v.quickKey;
   for (const k of TOGGLES) $(k).checked = v[k];
   version = v.version;
+  for (const k of ['autoHide', 'autoStart']) $(k).closest('label').hidden = !!v.store;
   $('keyNote').textContent = v.quickKey && !v.quickKeyOk ? 'Ứng dụng khác đang giữ phím này. Hãy chọn phím khác.' : 'Dùng được khi đang ở ứng dụng khác.';
 }
 // Đổi là áp dụng ngay, không cần nút Lưu.
