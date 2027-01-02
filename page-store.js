@@ -21,7 +21,8 @@
   const route = () => { if (OUT.has(location.hash)) location.hash = 'fine'; };
   addEventListener('hashchange', route); route();
   const PAGES = new Set(['/chinh-sach-bao-mat', '/dieu-khoan', '/xoa-du-lieu']);
-  addEventListener('fine:window-change', e => { const path = e.detail?.path; if (!path || PAGES.has(path)) return; setTimeout(() => { window.fineCloseWindow?.(); toast(MORE); }, 0); });
+  // Đóng ngay khi trang vừa dựng xong cửa sổ: nếu để khung con kịp chuyển sang trang lỗi vì bị chặn, hàm đóng của FINE sẽ hỏng giữa chừng.
+  addEventListener('fine:window-change', e => { const path = e.detail?.path; if (!path || PAGES.has(path)) return; queueMicrotask(() => { window.fineCloseWindow?.(); toast(MORE); }); });
 
   // Phần không có tên riêng trong trang: tìm theo chữ trên nút và tiêu đề.
   const BUTTONS = /Zalo|Tài khoản liên kết|Nạp thêm Token|Đổi mã quà|^Tin mạng xã hội|Hồ sơ AI & tiến hóa|Ghi âm|Thẩm định Hồ sơ|^Quét thẩm định|QR của tôi|Avatar Holo/, HEADS = /^(Threads|Hướng dẫn người dùng|Tài sản & hoạt động)/;
